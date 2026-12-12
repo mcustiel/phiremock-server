@@ -82,6 +82,11 @@ class Factory
         return $this->factoryCache->get('fileSystem');
     }
 
+    public function isDebugMode(): bool
+    {
+        return $this->config->isDebugMode();
+    }
+
     public function createLogger(): LoggerInterface
     {
         if (!$this->factoryCache->has('logger')) {

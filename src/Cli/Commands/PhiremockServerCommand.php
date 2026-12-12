@@ -20,6 +20,7 @@ namespace Mcustiel\Phiremock\Server\Cli\Commands;
 
 use ErrorException;
 use Exception;
+use Mcustiel\Phiremock\Server\Cli\Options\ExpectationsDirectory;
 use Mcustiel\Phiremock\Server\Factory\Factory;
 use Mcustiel\Phiremock\Server\Http\ServerInterface;
 use Mcustiel\Phiremock\Server\Utils\Config\Config;
@@ -118,12 +119,12 @@ class PhiremockServerCommand extends Command
     /** @throws Exception */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $this->createPhiremockPathIfNotExists();
-
         $configPath = $this->getConfigPath($input);
         $cliConfig = $this->getCommandLineOptions($input);
 
         $config = (new ConfigBuilder($configPath))->build($cliConfig);
+
+        $this->createExpectationsPathIfNotExists($config->getExpectationsPath());
 
         $this->factory = $config->getFactoryClassName()->asInstance($config);
         $this->initializeLogger($config);
@@ -145,12 +146,11 @@ class PhiremockServerCommand extends Command
     }
 
     /** @throws Exception */
-    private function createPhiremockPathIfNotExists(): void
+    private function createExpectationsPathIfNotExists(ExpectationsDirectory $expectationsPath): void
     {
-        $defaultExpectationsPath = ConfigBuilder::getDefaultExpectationsDir();
-        if (!$defaultExpectationsPath->exists()) {
-            $defaultExpectationsPath->create();
-        } elseif (!$defaultExpectationsPath->isDirectory()) {
+        if (!$expectationsPath->exists()) {
+            $expectationsPath->create();
+        } elseif (!$expectationsPath->isDirectory()) {
             throw new Exception('Expectations path must be a directory');
         }
     }
