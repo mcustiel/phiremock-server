@@ -20,22 +20,28 @@
 namespace Mcustiel\Phiremock\Server\Utils;
 
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\ClientInterface as GuzzleClientInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
 class GuzzlePsr18Client implements ClientInterface
 {
-    /** @var GuzzleClient */
+    /** @var GuzzleClientInterface */
     private $client;
 
-    public function __construct(GuzzleClient $client = null)
+    public function __construct(?GuzzleClientInterface $client = null)
     {
         $this->client = $client ?? new GuzzleClient(['allow_redirects' => false]);
     }
 
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
-        return $this->client->sendRequest($request);
+        // send() with explicit options mirrors Guzzle's PSR-18 sendRequest() while
+        // remaining compatible with Guzzle 6, which has no sendRequest() method.
+        return $this->client->send($request, [
+            'http_errors'     => false,
+            'allow_redirects' => false,
+        ]);
     }
 }

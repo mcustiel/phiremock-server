@@ -1,6 +1,7 @@
 <?php
 
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Request;
@@ -26,5 +27,21 @@ class GuzzlePsr18ClientTest extends TestCase
         $this->assertSame($expectedBody, (string) $response->getBody());
         $this->assertSame('application/json', $response->getHeaderLine('Content-Type'));
         $this->assertSame(0, $upstream->count());
+    }
+
+    public function testSendsThroughGuzzleClientInterfaceWithoutHttpErrorsOrRedirects(): void
+    {
+        $request = new Request('GET', 'http://upstream.test/missing');
+        $expectedResponse = new Response(404);
+
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects($this->once())
+            ->method('send')
+            ->with($request, ['http_errors' => false, 'allow_redirects' => false])
+            ->willReturn($expectedResponse);
+
+        $psrClient = new GuzzlePsr18Client($client);
+
+        $this->assertSame($expectedResponse, $psrClient->sendRequest($request));
     }
 }
