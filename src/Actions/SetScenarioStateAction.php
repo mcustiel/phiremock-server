@@ -115,6 +115,10 @@ class SetScenarioStateAction implements ActionInterface
             throw new \Exception(json_last_error_msg());
         }
 
+        if (!\is_array($bodyJson)) {
+            throw new \InvalidArgumentException('Scenario state information must be a JSON object');
+        }
+
         return $bodyJson;
     }
 }
