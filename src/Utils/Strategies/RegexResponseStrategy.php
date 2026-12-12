@@ -59,7 +59,6 @@ class RegexResponseStrategy extends AbstractResponse implements ResponseStrategy
         $responseConfig = $expectation->getResponse();
         $httpResponse = $this->getResponseWithStatusCode($responseConfig, $httpResponse);
         $this->processScenario($expectation);
-        $this->processDelay($responseConfig);
 
         return $httpResponse;
     }
