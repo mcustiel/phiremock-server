@@ -26,6 +26,17 @@ class HomePathService
     /** @throws Exception */
     public static function getHomePath(): Directory
     {
+        $homePath = self::getHomePathOrNull();
+
+        if ($homePath === null) {
+            throw new Exception('Could not get the users\'s home path');
+        }
+
+        return $homePath;
+    }
+
+    public static function getHomePathOrNull(): ?Directory
+    {
         $unixHome = getenv('HOME');
 
         if (!empty($unixHome)) {
@@ -42,6 +53,6 @@ class HomePathService
             return new Directory(getenv('HOMEDRIVE') . getenv('HOMEPATH'));
         }
 
-        throw new Exception('Could not get the users\'s home path');
+        return null;
     }
 }

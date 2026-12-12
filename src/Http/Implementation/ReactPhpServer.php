@@ -18,7 +18,6 @@
 
 namespace Mcustiel\Phiremock\Server\Http\Implementation;
 
-use Mcustiel\Phiremock\Common\StringStream;
 use Mcustiel\Phiremock\Server\Cli\Options\HostInterface;
 use Mcustiel\Phiremock\Server\Cli\Options\Port;
 use Mcustiel\Phiremock\Server\Cli\Options\SecureOptions;
@@ -29,6 +28,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use React\EventLoop\Factory as EventLoop;
 use React\EventLoop\LoopInterface;
+use React\Http\Io\IniUtil;
 use React\Http\Middleware\RequestBodyBufferMiddleware;
 use React\Http\Middleware\RequestBodyParserMiddleware;
 use React\Http\Middleware\StreamingRequestMiddleware;
@@ -43,10 +43,10 @@ class ReactPhpServer implements ServerInterface
     /** @var LoopInterface */
     private $loop;
 
-    /** @var ReactSocket */
+    /** @var ReactSocket|null */
     private $socket;
 
-    /** @var Server */
+    /** @var Server|null */
     private $http;
 
     /** @var LoggerInterface */
@@ -61,9 +61,11 @@ class ReactPhpServer implements ServerInterface
 
     public function listen(HostInterface $host, Port $port, ?SecureOptions $secureOptions): void
     {
+        $postMaxSize = IniUtil::iniSizeToBytes(\ini_get('post_max_size'));
         $this->http = new Server(
             $this->loop,
             new StreamingRequestMiddleware(),
+            new RequestBodySizeLimitMiddleware($postMaxSize, $this->logger),
             new RequestBodyBufferMiddleware(),
             new RequestBodyParserMiddleware(),
             function (ServerRequestInterface $request) {
@@ -73,6 +75,7 @@ class ReactPhpServer implements ServerInterface
 
         $listenConfig = "{$host->asString()}:{$port->asInt()}";
         $this->initSocket($listenConfig, $secureOptions);
+        $this->registerTransportErrorListeners();
         $this->http->listen($this->socket);
 
         // Dispatch pending signals periodically
@@ -86,19 +89,18 @@ class ReactPhpServer implements ServerInterface
 
     public function shutdown(): void
     {
-        $this->http->removeAllListeners();
-        $this->socket->close();
+        if ($this->http !== null) {
+            $this->http->removeAllListeners();
+        }
+        if ($this->socket !== null) {
+            $this->socket->close();
+        }
         $this->loop->stop();
     }
 
     private function onRequest(ServerRequestInterface $request): ResponseInterface
     {
         $start = microtime(true);
-
-        // TODO: Remove this patch if ReactPHP is fixed
-        if ($request->getParsedBody() !== null) {
-            $request = $request->withBody(new StringStream(http_build_query($request->getParsedBody())));
-        }
 
         $psrResponse = $this->requestHandler->dispatch(new ServerRequestWithCachedBody($request));
         $this->logger->debug('Processing took ' . number_format((microtime(true) - $start) * 1000, 3) . ' milliseconds');
@@ -108,17 +110,11 @@ class ReactPhpServer implements ServerInterface
 
     private function initSocket(string $listenConfig, ?SecureOptions $secureOptions): void
     {
-        $this->logger->info(
-            sprintf(
-                'Phiremock http server listening on %s over %s',
-                $listenConfig,
-                null === $secureOptions ? 'http' : 'https'
-            )
-        );
         $context = [];
+        $socketAddress = $listenConfig;
         if ($secureOptions !== null) {
             $tlsContext = [];
-            $listenConfig = sprintf('tls://%s', $listenConfig);
+            $socketAddress = sprintf('tls://%s', $listenConfig);
             $tlsContext['local_cert'] = $secureOptions->getCertificate()->asString();
             $tlsContext['local_pk'] = $secureOptions->getCertificateKey()->asString();
             if ($secureOptions->hasPassphrase()) {
@@ -126,6 +122,23 @@ class ReactPhpServer implements ServerInterface
             }
             $context['tls'] = $tlsContext;
         }
-        $this->socket = new ReactSocket($listenConfig, $this->loop, $context);
+        $this->socket = new ReactSocket($socketAddress, $this->loop, $context);
+        $this->logger->info(
+            sprintf(
+                'Phiremock http server listening on %s over %s',
+                $listenConfig,
+                null === $secureOptions ? 'http' : 'https'
+            )
+        );
+    }
+
+    private function registerTransportErrorListeners(): void
+    {
+        $this->http->on('error', function (\Throwable $error) {
+            $this->logger->error('HTTP server transport error: ' . $error->getMessage());
+        });
+        $this->socket->on('error', function (\Throwable $error) {
+            $this->logger->error('Socket transport error: ' . $error->getMessage());
+        });
     }
 }
