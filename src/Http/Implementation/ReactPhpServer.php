@@ -23,6 +23,7 @@ use Mcustiel\Phiremock\Server\Cli\Options\Port;
 use Mcustiel\Phiremock\Server\Cli\Options\SecureOptions;
 use Mcustiel\Phiremock\Server\Http\DelayedResponseInterface;
 use Mcustiel\Phiremock\Server\Http\RequestHandlerInterface;
+use Mcustiel\Phiremock\Server\Http\ResponseDeliveryCancelledException;
 use Mcustiel\Phiremock\Server\Http\ServerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -117,9 +118,21 @@ class ReactPhpServer implements ServerInterface
 
     private function delayResponse(DelayedResponseInterface $delayedResponse): PromiseInterface
     {
-        $deferred = new Deferred();
+        $timer = null;
+        $deferred = new Deferred(
+            function (callable $resolve, callable $reject) use (&$timer): void {
+                if ($timer !== null) {
+                    $this->loop->cancelTimer($timer);
+                    $timer = null;
+                }
 
-        $this->loop->addTimer(
+                $reject(new ResponseDeliveryCancelledException(
+                    'Client disconnected before the delayed response could be delivered'
+                ));
+            }
+        );
+
+        $timer = $this->loop->addTimer(
             $delayedResponse->getDelayMillis() / 1000,
             static function () use ($deferred, $delayedResponse): void {
                 $deferred->resolve($delayedResponse->getResponse());
@@ -156,6 +169,13 @@ class ReactPhpServer implements ServerInterface
     private function registerTransportErrorListeners(): void
     {
         $this->http->on('error', function (\Throwable $error) {
+            if ($error->getPrevious() instanceof ResponseDeliveryCancelledException) {
+                $this->logger->debug(
+                    'HTTP response delivery cancelled: ' . $error->getPrevious()->getMessage()
+                );
+
+                return;
+            }
             $this->logger->error('HTTP server transport error: ' . $error->getMessage());
         });
         $this->socket->on('error', function (\Throwable $error) {
