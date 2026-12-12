@@ -63,7 +63,6 @@ class RegexProxyResponseStrategy extends AbstractResponse implements ResponseStr
         $url = $this->regexReplacer->fillWithBodyMatches($expectation, $request, $url);
         $this->logger->debug('Proxying request to : ' . $url);
         $this->processScenario($expectation);
-        $this->processDelay($response);
 
         return $this->httpService->sendRequest(
             $request->withUri(new Uri($url))

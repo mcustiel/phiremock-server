@@ -21,7 +21,9 @@ namespace Mcustiel\Phiremock\Server\Http\Implementation;
 use Mcustiel\Phiremock\Server\Cli\Options\HostInterface;
 use Mcustiel\Phiremock\Server\Cli\Options\Port;
 use Mcustiel\Phiremock\Server\Cli\Options\SecureOptions;
+use Mcustiel\Phiremock\Server\Http\DelayedResponseInterface;
 use Mcustiel\Phiremock\Server\Http\RequestHandlerInterface;
+use Mcustiel\Phiremock\Server\Http\ResponseDeliveryCancelledException;
 use Mcustiel\Phiremock\Server\Http\ServerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -33,6 +35,8 @@ use React\Http\Middleware\RequestBodyBufferMiddleware;
 use React\Http\Middleware\RequestBodyParserMiddleware;
 use React\Http\Middleware\StreamingRequestMiddleware;
 use React\Http\Server;
+use React\Promise\Deferred;
+use React\Promise\PromiseInterface;
 use React\Socket\Server as ReactSocket;
 
 class ReactPhpServer implements ServerInterface
@@ -98,14 +102,44 @@ class ReactPhpServer implements ServerInterface
         $this->loop->stop();
     }
 
-    private function onRequest(ServerRequestInterface $request): ResponseInterface
+    private function onRequest(ServerRequestInterface $request): ResponseInterface|PromiseInterface
     {
         $start = microtime(true);
 
         $psrResponse = $this->requestHandler->dispatch(new ServerRequestWithCachedBody($request));
         $this->logger->debug('Processing took ' . number_format((microtime(true) - $start) * 1000, 3) . ' milliseconds');
 
+        if ($psrResponse instanceof DelayedResponseInterface) {
+            return $this->delayResponse($psrResponse);
+        }
+
         return $psrResponse;
+    }
+
+    private function delayResponse(DelayedResponseInterface $delayedResponse): PromiseInterface
+    {
+        $timer = null;
+        $deferred = new Deferred(
+            function (callable $resolve, callable $reject) use (&$timer): void {
+                if ($timer !== null) {
+                    $this->loop->cancelTimer($timer);
+                    $timer = null;
+                }
+
+                $reject(new ResponseDeliveryCancelledException(
+                    'Client disconnected before the delayed response could be delivered'
+                ));
+            }
+        );
+
+        $timer = $this->loop->addTimer(
+            $delayedResponse->getDelayMillis() / 1000,
+            static function () use ($deferred, $delayedResponse): void {
+                $deferred->resolve($delayedResponse->getResponse());
+            }
+        );
+
+        return $deferred->promise();
     }
 
     private function initSocket(string $listenConfig, ?SecureOptions $secureOptions): void
@@ -135,6 +169,13 @@ class ReactPhpServer implements ServerInterface
     private function registerTransportErrorListeners(): void
     {
         $this->http->on('error', function (\Throwable $error) {
+            if ($error->getPrevious() instanceof ResponseDeliveryCancelledException) {
+                $this->logger->debug(
+                    'HTTP response delivery cancelled: ' . $error->getPrevious()->getMessage()
+                );
+
+                return;
+            }
             $this->logger->error('HTTP server transport error: ' . $error->getMessage());
         });
         $this->socket->on('error', function (\Throwable $error) {

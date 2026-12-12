@@ -19,6 +19,8 @@
 namespace Mcustiel\Phiremock\Server\Actions;
 
 use Mcustiel\Phiremock\Domain\Expectation;
+use Mcustiel\Phiremock\Server\Http\DelayedResponse;
+use Mcustiel\Phiremock\Server\Http\DelayedResponseInterface;
 use Mcustiel\Phiremock\Server\Model\ExpectationStorage;
 use Mcustiel\Phiremock\Server\Model\RequestStorage;
 use Mcustiel\Phiremock\Server\Utils\RequestExpectationComparator;
@@ -58,7 +60,7 @@ class SearchRequestAction implements ActionInterface
         $this->debugMode = $debugMode;
     }
 
-    public function execute(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    public function execute(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface|DelayedResponseInterface
     {
         $this->logger->info('Request received: ' . $this->getLoggableRequest($request));
         $this->requestsStorage->addRequest($request);
@@ -71,7 +73,22 @@ class SearchRequestAction implements ActionInterface
             ->createResponse($foundExpectation, $response, $request);
         $this->logger->debug('Responding: ' . $this->getLoggableResponse($response));
 
-        return $response;
+        return $this->delayIfRequired($foundExpectation, $response);
+    }
+
+    private function delayIfRequired(
+        Expectation $expectation,
+        ResponseInterface $response
+    ): ResponseInterface|DelayedResponseInterface {
+        $delay = $expectation->getResponse()->getDelayMillis();
+        if (null === $delay || $delay->asInt() <= 0) {
+            return $response;
+        }
+        $this->logger->debug(
+            'Delaying the response for ' . $delay->asInt() . ' milliseconds'
+        );
+
+        return new DelayedResponse($response, $delay->asInt());
     }
 
     private function searchForMatchingExpectation(ServerRequestInterface $request): ?Expectation

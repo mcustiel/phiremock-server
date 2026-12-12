@@ -23,5 +23,5 @@ use Psr\Http\Message\ServerRequestInterface;
 
 interface RequestHandlerInterface
 {
-    public function dispatch(ServerRequestInterface $request): ResponseInterface;
+    public function dispatch(ServerRequestInterface $request): ResponseInterface|DelayedResponseInterface;
 }
