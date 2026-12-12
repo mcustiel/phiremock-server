@@ -57,10 +57,7 @@ class ConfigBuilder
     public function build(array $cliConfig): Config
     {
         $fileConfiguration = $this->getConfigurationFromConfigFile();
-        $extraKeys = array_diff_key($fileConfiguration, self::$defaultConfig);
-        if (!empty($extraKeys)) {
-            throw new DomainException('Extra keys in configuration file: ' . implode(',', $extraKeys));
-        }
+        $this->ensureOnlySupportedOptionsAreConfigured($fileConfiguration);
 
         $configuration = array_replace(self::$defaultConfig, $fileConfiguration, $cliConfig);
         if ($configuration[Config::EXPECTATIONS_DIR] === null) {
@@ -68,6 +65,14 @@ class ConfigBuilder
         }
 
         return new Config($configuration);
+    }
+
+    private function ensureOnlySupportedOptionsAreConfigured(array $fileConfiguration): void
+    {
+        $extraKeys = array_diff(array_keys($fileConfiguration), Config::CONFIG_OPTIONS);
+        if (!empty($extraKeys)) {
+            throw new DomainException('Extra keys in configuration file: ' . implode(',', $extraKeys));
+        }
     }
 
     /** @throws Exception */

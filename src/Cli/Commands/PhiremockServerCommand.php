@@ -109,7 +109,7 @@ class PhiremockServerCommand extends Command
                 self::CERTIFICATE_KEY_HELP_MESSAGE
             )
             ->addOption(
-                'cert-passphrase',
+                'certificate-passphrase',
                 's',
                 InputOption::VALUE_REQUIRED,
                 self::PASSPHRASE_HELP_MESSAGE
