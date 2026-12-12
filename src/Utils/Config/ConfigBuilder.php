@@ -21,6 +21,7 @@ namespace Mcustiel\Phiremock\Server\Utils\Config;
 
 use DomainException;
 use Exception;
+use InvalidArgumentException;
 use Mcustiel\Phiremock\Server\Cli\Options\ExpectationsDirectory;
 use Mcustiel\Phiremock\Server\Factory\Factory;
 use Mcustiel\Phiremock\Server\Utils\HomePathService;
@@ -107,7 +108,13 @@ class ConfigBuilder
             getcwd() . '/.phiremock.dist',
         ];
 
-        $homePath = HomePathService::getHomePathOrNull();
+        try {
+            $homePath = HomePathService::getHomePathOrNull();
+        } catch (InvalidArgumentException $exception) {
+            // Home-based config discovery is optional, so an unusable home directory must not block startup.
+            $homePath = null;
+        }
+
         if ($homePath !== null) {
             $configFiles[] = $homePath->getFullSubpathAsString(
                 '.phiremock' . \DIRECTORY_SEPARATOR . 'config'

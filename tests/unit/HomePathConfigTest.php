@@ -53,6 +53,53 @@ class HomePathConfigTest extends TestCase
         }
     }
 
+    public function testBuildsConfigWithExplicitExpectationsDirectoryWhenHomeIsNotADirectory(): void
+    {
+        $originalWorkingDirectory = getcwd();
+        $temporaryWorkingDirectory = $this->createTemporaryDirectory();
+        $savedEnvironment = $this->unsetHomeEnvironment();
+
+        try {
+            chdir($temporaryWorkingDirectory);
+            putenv('HOME=' . $temporaryWorkingDirectory . '/missing-home');
+            $expectationsDirectory = $temporaryWorkingDirectory . '/expectations';
+
+            $config = (new ConfigBuilder(null))->build([
+                Config::EXPECTATIONS_DIR => $expectationsDirectory,
+            ]);
+
+            $this->assertSame(
+                $expectationsDirectory,
+                $config->getExpectationsPath()->asString()
+            );
+        } finally {
+            chdir($originalWorkingDirectory);
+            $this->restoreEnvironment($savedEnvironment);
+            $this->removeTemporaryDirectory($temporaryWorkingDirectory);
+        }
+    }
+
+    public function testFailsWhenDefaultExpectationsDirectoryRequiresUnusableHome(): void
+    {
+        $originalWorkingDirectory = getcwd();
+        $temporaryWorkingDirectory = $this->createTemporaryDirectory();
+        $savedEnvironment = $this->unsetHomeEnvironment();
+
+        try {
+            chdir($temporaryWorkingDirectory);
+            putenv('HOME=' . $temporaryWorkingDirectory . '/missing-home');
+
+            $this->expectException(Exception::class);
+            $this->expectExceptionMessage('is not a directory or is not accessible');
+
+            (new ConfigBuilder(null))->build([]);
+        } finally {
+            chdir($originalWorkingDirectory);
+            $this->restoreEnvironment($savedEnvironment);
+            $this->removeTemporaryDirectory($temporaryWorkingDirectory);
+        }
+    }
+
     /** @return array<string, string|false> */
     private function unsetHomeEnvironment(): array
     {
