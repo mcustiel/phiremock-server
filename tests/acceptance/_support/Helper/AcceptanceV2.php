@@ -21,6 +21,16 @@ namespace Helper;
 
 class AcceptanceV2 extends \Codeception\Module
 {
+    public function getPhiremockBaseUrl(): string
+    {
+        $configuredUrl = $this->getModule('REST')->_getConfig('url');
+        if (!is_string($configuredUrl) || $configuredUrl === '') {
+            throw new \RuntimeException('The REST module URL is not configured.');
+        }
+
+        return rtrim($configuredUrl, '/');
+    }
+
     public function getPhiremockRequest(array $request): array
     {
         if (isset($request['request']['method'])) {

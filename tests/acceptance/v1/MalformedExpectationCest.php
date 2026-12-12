@@ -17,25 +17,30 @@
  * along with phiremock-codeception-extension.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-namespace Mcustiel\Phiremock\Server\Utils;
+namespace Mcustiel\Phiremock\Server\Tests\V1;
 
-use GuzzleHttp\Client as GuzzleClient;
-use Psr\Http\Client\ClientInterface;
-use Psr\Http\Message\RequestInterface;
-use Psr\Http\Message\ResponseInterface;
+use AcceptanceTester;
 
-class GuzzlePsr18Client implements ClientInterface
+class MalformedExpectationCest
 {
-    /** @var GuzzleClient */
-    private $client;
-
-    public function __construct(GuzzleClient $client = null)
+    public function _before(AcceptanceTester $I)
     {
-        $this->client = $client ?? new GuzzleClient(['allow_redirects' => false]);
+        $I->sendDELETE('/__phiremock/expectations');
     }
 
-    public function sendRequest(RequestInterface $request): ResponseInterface
+    public function failToCreateExpectationWithMalformedJsonTest(AcceptanceTester $I)
     {
-        return $this->client->send($request);
+        $I->wantTo('reject a malformed json expectation without storing it');
+        $I->haveHttpHeader('Content-Type', 'application/json');
+
+        $I->sendPOST('/__phiremock/expectations', '{');
+
+        $I->seeResponseCodeIs(500);
+        $I->seeResponseIsJson();
+        $I->seeResponseEquals('{"result" : "ERROR", "details" : ["Syntax error"]}');
+
+        $I->sendGET('/__phiremock/expectations');
+        $I->seeResponseCodeIs(200);
+        $I->seeResponseEquals('[]');
     }
 }

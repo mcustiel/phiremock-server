@@ -27,11 +27,10 @@ Phiremock is heavily inspired by [WireMock](http://wiremock.org/), but does not 
 
 ```json
     "require-dev": {
-        "mcustiel/phiremock-server": "^1.0",
-        "guzzlehttp/guzzle": "^6.0"
+        "mcustiel/phiremock-server": "^1.0"
     }
 ```
-Phiremock Server requires guzzle client v6 to work. This dependency can be avoided and you can choose any psr18-compatible http client and overwrite Phiremock Server's factory to provide it.
+Phiremock Server uses ReactPHP's HTTP client by default, so no additional HTTP client dependency is required. If you need a different client, you can provide a PSR-18-compatible client through the factory as described below.
 
 ## Running
 
@@ -45,7 +44,7 @@ Execute `./vendor/bin/phiremock`.
 * **--factory-class|f <fully-qualified-class-name>** - Factory class to use to create the objects needed by phiremock server. Default: Default internal factory class.
 * **--certificate|t <path-to-certificate-file>** - Certificate file to enable phiremock to listen for secure connections (https).
 * **--certificate-key|k <path-to-certificate-key-file>** - Path to the certificate key.
-* **--cert-passphrase|s <pasphrase>** - Passphrase to use if the certificate is encrypted.
+* **--certificate-passphrase|s <passphrase>** - Passphrase to use if the certificate is encrypted.
 * **--debug|-d** - Flag to activate the debug mode.
 
 **Note:** Static expectations saved in files are very useful if you use phiremock in your development environment. For testing, can be more useful to setup expectations on the fly.
@@ -83,25 +82,25 @@ This file will be searched as following, the first one found is the one to use:
 
 ### Overwriting the factory class
 
-If guzzle client v6 is provided as a dependency no extra configuration is needed. If you want to use a different http client you need to provide it to phiremock server as a psr18-compatible client.
-For instance, if you want to use guzzle client v7 you need to extend phiremock server's factory class:
+Phiremock Server uses ReactPHP's HTTP client for proxying by default, so no extra configuration is needed. You can provide a custom PSR-18-compatible client by extending Phiremock Server's factory class:
 
 ```php
 <?php
 namespace My\Namespace;
 
-use Mcustiel\Phiremock\Client\Factory;
-use GuzzleHttp;
+use Mcustiel\Phiremock\Server\Factory\Factory;
 use Psr\Http\Client\ClientInterface;
 
-class FactoryWithGuzzle7 extends Factory
+class FactoryWithCustomClient extends Factory
 {
-    public function createRemoteConnection(): ClientInterface
+    public function createHttpClient(): ClientInterface
     {
-        return new GuzzleHttp\Client();
+        return new My\Namespace\Psr18Client();
     }
 }
 ```
+Custom PSR-18 clients are adapted to the asynchronous proxy path and may block the event loop while a request is in progress. If your client provides a native asynchronous implementation, override `createAsyncHttpClient()` instead and return an instance of `Mcustiel\Phiremock\Server\Utils\AsyncHttpClientInterface`.
+
 Then provide the fully qualified class name to phiremock-server using the command line options or the configuration file.
 
 **Note:** This will only work if phiremock is instaled through composer, since it will use the same vendor folder and autoloader as your project. Also if you pull phiremock repo and extend the composer.json file.
@@ -485,6 +484,8 @@ Content-Type: application/json
 ```
 
 In this case, Phiremock will POST `http://your.real.service/some/path/script.php` with the configured body and header and return it's response.
+
+Proxy responses are buffered in memory by ReactPHP's HTTP client and are limited to 16 MiB by default. The proxy client uses a 10-second connection timeout and a 30-second total request timeout.
 
 ### Compare JSON objects
 Phiremock supports comparing strict equality of json objects, in case it's used in the API.

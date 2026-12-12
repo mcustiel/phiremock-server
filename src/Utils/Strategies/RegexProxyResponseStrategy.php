@@ -22,15 +22,16 @@ use Laminas\Diactoros\Uri;
 use Mcustiel\Phiremock\Domain\Expectation;
 use Mcustiel\Phiremock\Domain\ProxyResponse;
 use Mcustiel\Phiremock\Server\Model\ScenarioStorage;
+use Mcustiel\Phiremock\Server\Utils\AsyncHttpClientInterface;
 use Mcustiel\Phiremock\Server\Utils\Strategies\Utils\RegexReplacer;
-use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
+use React\Promise\PromiseInterface;
 
 class RegexProxyResponseStrategy extends AbstractResponse implements ResponseStrategyInterface
 {
-    /** @var ClientInterface */
+    /** @var AsyncHttpClientInterface */
     private $httpService;
     /** @var RegexReplacer */
     private $regexReplacer;
@@ -38,7 +39,7 @@ class RegexProxyResponseStrategy extends AbstractResponse implements ResponseStr
     public function __construct(
         ScenarioStorage $scenarioStorage,
         LoggerInterface $logger,
-        ClientInterface $httpService,
+        AsyncHttpClientInterface $httpService,
         RegexReplacer $regexReplacer
     ) {
         parent::__construct($scenarioStorage, $logger);
@@ -55,7 +56,7 @@ class RegexProxyResponseStrategy extends AbstractResponse implements ResponseStr
         Expectation $expectation,
         ResponseInterface $transactionData,
         ServerRequestInterface $request
-    ): ResponseInterface {
+    ): ResponseInterface|PromiseInterface {
         /** @var ProxyResponse $response */
         $response = $expectation->getResponse();
         $url = $response->getUri()->asString();
@@ -63,9 +64,8 @@ class RegexProxyResponseStrategy extends AbstractResponse implements ResponseStr
         $url = $this->regexReplacer->fillWithBodyMatches($expectation, $request, $url);
         $this->logger->debug('Proxying request to : ' . $url);
         $this->processScenario($expectation);
-        $this->processDelay($response);
 
-        return $this->httpService->sendRequest(
+        return $this->httpService->sendRequestAsync(
             $request->withUri(new Uri($url))
         );
     }

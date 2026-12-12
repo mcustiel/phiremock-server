@@ -18,11 +18,13 @@
 
 namespace Mcustiel\Phiremock\Server\Actions;
 
+use Mcustiel\Phiremock\Server\Http\DelayedResponseInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use React\Promise\PromiseInterface;
 
 interface ActionInterface
 {
-    /** @return ResponseInterface */
-    public function execute(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface;
+    /** @return ResponseInterface|DelayedResponseInterface|PromiseInterface */
+    public function execute(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface|DelayedResponseInterface|PromiseInterface;
 }

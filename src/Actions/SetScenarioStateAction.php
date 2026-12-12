@@ -50,7 +50,12 @@ class SetScenarioStateAction implements ActionInterface
     /** @throws \Exception */
     public function execute(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        $state = $this->parseRequestObject($request);
+        try {
+            $state = $this->parseRequestObject($request);
+        } catch (\Exception $e) {
+            return $this->constructBadRequestResponse($response, $e->getMessage());
+        }
+
         if ($state->getScenarioName() === null || $state->getScenarioState() === null) {
             return $response
                 ->withStatus(400)
@@ -77,6 +82,14 @@ class SetScenarioStateAction implements ActionInterface
             ->withBody($request->getBody());
     }
 
+    private function constructBadRequestResponse(ResponseInterface $response, string $message): ResponseInterface
+    {
+        return $response
+            ->withStatus(400)
+            ->withHeader('Content-Type', 'application/json')
+            ->withBody(new StringStream(json_encode(['error' => $message])));
+    }
+
     /** @throws \Exception */
     private function parseRequestObject(ServerRequestInterface $request): ScenarioStateInfo
     {
@@ -100,6 +113,10 @@ class SetScenarioStateAction implements ActionInterface
         $bodyJson = @json_decode($body, true);
         if (\JSON_ERROR_NONE !== json_last_error()) {
             throw new \Exception(json_last_error_msg());
+        }
+
+        if (!\is_array($bodyJson)) {
+            throw new \InvalidArgumentException('Scenario state information must be a JSON object');
         }
 
         return $bodyJson;

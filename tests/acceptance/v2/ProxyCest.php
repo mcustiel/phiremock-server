@@ -20,7 +20,6 @@
 namespace Mcustiel\Phiremock\Server\Tests\V2;
 
 use AcceptanceTester;
-use GuzzleHttp\Client as HttpClient;
 use Mcustiel\Phiremock\Server\Tests\V1\ProxyCest as ProxyCestV1;
 
 class ProxyCest extends ProxyCestV1
@@ -43,8 +42,8 @@ class ProxyCest extends ProxyCestV1
             ])
         );
 
-        $guzzle = new HttpClient();
-        $originalBody = $guzzle->get($realUrl)->getBody()->__toString();
+        $originalBody = file_get_contents($realUrl);
+        $I->assertIsString($originalBody);
 
         $I->sendPost('/path/WWW', ['file' => 'TheProject']);
         $I->seeResponseEquals($originalBody);

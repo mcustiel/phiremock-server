@@ -86,6 +86,13 @@ class HeadersSpecificationCest
             . '"Pragma":"no-cache"},"delayMillis":null},'
             . '"proxyTo":null,"priority":0}]'
         ));
+
+        $I->sendGET('/the/request/url');
+        $I->seeResponseCodeIs(200);
+        $I->seeResponseEquals('');
+        $I->seeHttpHeader('Location', '/potato.php');
+        $I->seeHttpHeader('Cache-Control', 'private, max-age=0, no-cache');
+        $I->seeHttpHeader('Pragma', 'no-cache');
     }
 
     public function createSpecificationWithEmptyHeadersTest(AcceptanceTester $I)

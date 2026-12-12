@@ -20,7 +20,6 @@ namespace Mcustiel\Phiremock\Server\Utils\Strategies;
 
 use Mcustiel\Phiremock\Domain\Expectation;
 use Mcustiel\Phiremock\Domain\HttpResponse;
-use Mcustiel\Phiremock\Domain\Response;
 use Mcustiel\Phiremock\Domain\ScenarioStateInfo;
 use Mcustiel\Phiremock\Server\Model\ScenarioStorage;
 use Psr\Http\Message\ResponseInterface;
@@ -38,16 +37,6 @@ class AbstractResponse
     {
         $this->scenariosStorage = $scenarioStorage;
         $this->logger = $logger;
-    }
-
-    protected function processDelay(Response $responseConfig): void
-    {
-        if ($responseConfig->getDelayMillis()) {
-            $this->logger->debug(
-                'Delaying the response for ' . $responseConfig->getDelayMillis()->asInt() . ' milliseconds'
-            );
-            usleep($responseConfig->getDelayMillis()->asInt() * 1000);
-        }
     }
 
     protected function processScenario(Expectation $foundExpectation): void

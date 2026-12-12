@@ -20,7 +20,6 @@
 namespace Mcustiel\Phiremock\Server\Tests\V1;
 
 use AcceptanceTester;
-use GuzzleHttp\Client as HttpClient;
 
 class ProxyCest
 {
@@ -80,8 +79,8 @@ class ProxyCest
             ])
         );
 
-        $guzzle = new HttpClient();
-        $originalBody = $guzzle->get($realUrl)->getBody()->__toString();
+        $originalBody = file_get_contents($realUrl);
+        $I->assertIsString($originalBody);
 
         $I->haveHttpHeader('X-Potato', 'banana');
         $I->sendGet('/potato');
