@@ -29,9 +29,13 @@ class GuzzlePsr18Client implements ClientInterface
     /** @var GuzzleClient */
     private $client;
 
-    public function __construct(GuzzleClient $client = null)
+    public function __construct(?GuzzleClient $client = null)
     {
-        $this->client = $client ?? new GuzzleClient(['allow_redirects' => false]);
+        $this->client = $client ?? new GuzzleClient([
+            'allow_redirects' => false,
+            'timeout'         => 30,
+            'connect_timeout' => 10,
+        ]);
     }
 
     public function sendRequest(RequestInterface $request): ResponseInterface
