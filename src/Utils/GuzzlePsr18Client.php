@@ -36,6 +36,6 @@ class GuzzlePsr18Client implements ClientInterface
 
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
-        return $this->client->send($request);
+        return $this->client->sendRequest($request);
     }
 }
