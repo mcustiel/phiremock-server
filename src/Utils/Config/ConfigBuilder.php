@@ -29,6 +29,7 @@ class ConfigBuilder
 {
     private const DEFAULT_IP = '0.0.0.0';
     private const DEFAULT_PORT = 8086;
+    private const LEGACY_CERT_PASSPHRASE = 'certificate-passphrase';
 
     /** @var array */
     private static $defaultConfig;
@@ -57,12 +58,43 @@ class ConfigBuilder
         $config = self::$defaultConfig;
 
         $fileConfiguration = $this->getConfigurationFromConfigFile();
-        $extraKeys = array_diff_key($fileConfiguration, self::$defaultConfig);
+        $this->ensureOnlySupportedOptionsAreConfigured($fileConfiguration);
+
+        return new Config(array_replace(
+            $config,
+            $this->normalizeLegacyOptions($fileConfiguration),
+            $this->normalizeLegacyOptions($cliConfig)
+        ));
+    }
+
+    private function ensureOnlySupportedOptionsAreConfigured(array $fileConfiguration): void
+    {
+        $supportedOptions = array_merge(Config::CONFIG_OPTIONS, [self::LEGACY_CERT_PASSPHRASE]);
+        $extraKeys = array_diff(array_keys($fileConfiguration), $supportedOptions);
         if (!empty($extraKeys)) {
             throw new DomainException('Extra keys in configuration file: ' . implode(',', $extraKeys));
         }
+    }
 
-        return new Config(array_replace($config, $fileConfiguration, $cliConfig));
+    /**
+     * The certificate passphrase was documented as "certificate-passphrase" while the
+     * canonical option is "cert-passphrase". Normalize the legacy key, letting the
+     * canonical one win when both are supplied.
+     */
+    private function normalizeLegacyOptions(array $configuration): array
+    {
+        if (!array_key_exists(self::LEGACY_CERT_PASSPHRASE, $configuration)) {
+            return $configuration;
+        }
+
+        $passphrase = $configuration[self::LEGACY_CERT_PASSPHRASE];
+        unset($configuration[self::LEGACY_CERT_PASSPHRASE]);
+
+        if (!array_key_exists(Config::CERT_PASSPHRASE, $configuration)) {
+            $configuration[Config::CERT_PASSPHRASE] = $passphrase;
+        }
+
+        return $configuration;
     }
 
     /** @throws Exception */

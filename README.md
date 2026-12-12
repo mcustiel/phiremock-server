@@ -64,9 +64,11 @@ You can statically specify phiremock server's configuration in the .phiremock fi
     'factory-class'    => '\\My\\Namespace\\FactoryClass',
     'certificate'      => null,
     'certificate-key'  => null,
-    'certificate-passphrase' => null,
+    'cert-passphrase'  => null,
 ];
 ```
+
+**Note:** The `certificate-passphrase` key is still accepted as a deprecated alias for `cert-passphrase`. When both are present, `cert-passphrase` takes precedence.
 
 This file will be searched as following, the first one found is the one to use:
 1. PROJECT_ROOT_DIR/.phiremock (if installed under /vendor)
