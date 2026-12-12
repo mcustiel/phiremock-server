@@ -17,10 +17,12 @@ jobs:
           extensions: mbstring, intl
           ini-values: post_max_size=256M, max_execution_time=180
           coverage: xdebug
-          tools: php-cs-fixer, phpunit:${{ matrix.phpunit-versions }}
+          tools: php-cs-fixer
       - name: Validate composer.json
         run: composer validate
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction --no-suggest
+      - name: Unit tests
+        run: php vendor/bin/phpunit -c tests/phpunit.xml --no-coverage
       - name: Codeception
         run: php vendor/bin/codecept run

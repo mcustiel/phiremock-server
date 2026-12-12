@@ -26,6 +26,16 @@ class AcceptanceV1 extends \Codeception\Module
         $this->debug($message);
     }
 
+    public function getPhiremockBaseUrl(): string
+    {
+        $configuredUrl = $this->getModule('REST')->_getConfig('url');
+        if (!is_string($configuredUrl) || $configuredUrl === '') {
+            throw new \RuntimeException('The REST module URL is not configured.');
+        }
+
+        return rtrim($configuredUrl, '/');
+    }
+
     public function getPhiremockRequest(array $request): array
     {
         unset($request['request']['jsonPath']);

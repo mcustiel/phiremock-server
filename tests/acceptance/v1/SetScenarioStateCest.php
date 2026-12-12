@@ -93,7 +93,25 @@ class SetScenarioStateCest
     {
         $I->haveHttpHeader('Content-Type', 'application/json');
         $I->sendPUT('/__phiremock/scenarios', []);
-        $I->seeResponseCodeIs(500);
-        $I->seeResponseEquals('{"result":"ERROR","details":"Scenario name not set"}');
+        $I->seeResponseCodeIs(400);
+        $I->seeResponseEquals('{"error":"Scenario name not set"}');
+    }
+
+    public function checkScenarioStateBodyMustBeAnObject(AcceptanceTester $I)
+    {
+        $I->haveHttpHeader('Content-Type', 'application/json');
+        $I->sendPUT('/__phiremock/scenarios', 'null');
+        $I->seeResponseCodeIs(400);
+        $I->seeResponseEquals('{"error":"Scenario state information must be a JSON object"}');
+
+        $I->haveHttpHeader('Content-Type', 'application/json');
+        $I->sendPUT('/__phiremock/scenarios', 'true');
+        $I->seeResponseCodeIs(400);
+        $I->seeResponseEquals('{"error":"Scenario state information must be a JSON object"}');
+
+        $I->haveHttpHeader('Content-Type', 'application/json');
+        $I->sendPUT('/__phiremock/scenarios', '"invalid-state"');
+        $I->seeResponseCodeIs(400);
+        $I->seeResponseEquals('{"error":"Scenario state information must be a JSON object"}');
     }
 }

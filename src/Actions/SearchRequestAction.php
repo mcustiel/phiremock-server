@@ -39,19 +39,23 @@ class SearchRequestAction implements ActionInterface
     private $responseStrategyFactory;
     /** @var RequestStorage */
     private $requestsStorage;
+    /** @var bool */
+    private $debugMode;
 
     public function __construct(
         ExpectationStorage $expectationsStorage,
         RequestExpectationComparator $comparator,
         ResponseStrategyLocator $responseStrategyLocator,
         RequestStorage $requestsStorage,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        bool $debugMode = false
     ) {
         $this->expectationsStorage = $expectationsStorage;
         $this->comparator = $comparator;
         $this->logger = $logger;
         $this->requestsStorage = $requestsStorage;
         $this->responseStrategyFactory = $responseStrategyLocator;
+        $this->debugMode = $debugMode;
     }
 
     public function execute(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -107,6 +111,10 @@ class SearchRequestAction implements ActionInterface
 
     private function getLoggableResponse(ResponseInterface $response): string
     {
+        if (!$this->debugMode) {
+            return (string) $response->getStatusCode();
+        }
+
         $body = $response->getBody()->__toString();
 
         return sprintf(
