@@ -37,7 +37,9 @@ class MalformedExpectationCest
 
         $I->seeResponseCodeIs(500);
         $I->seeResponseIsJson();
-        $I->seeResponseEquals('{"result" : "ERROR", "details" : ["Syntax error"]}');
+        $I->seeResponseContainsJson(['result' => 'ERROR']);
+        // PHP 8.6 appends the error location, so only assert the stable part of the message.
+        $I->seeResponseContains('"Syntax error');
 
         $I->sendGET('/__phiremock/expectations');
         $I->seeResponseCodeIs(200);
