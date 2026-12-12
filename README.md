@@ -485,6 +485,8 @@ Content-Type: application/json
 
 In this case, Phiremock will POST `http://your.real.service/some/path/script.php` with the configured body and header and return it's response.
 
+Proxy responses are buffered in memory by ReactPHP's HTTP client and are limited to 16 MiB by default. The proxy client uses a 10-second connection timeout and a 30-second total request timeout.
+
 ### Compare JSON objects
 Phiremock supports comparing strict equality of json objects, in case it's used in the API.
 The comparison is object-wise, so it does not matter that indentation or spacing is different.
