@@ -73,6 +73,7 @@ class ReactPhpServer implements ServerInterface
 
         $listenConfig = "{$host->asString()}:{$port->asInt()}";
         $this->initSocket($listenConfig, $secureOptions);
+        $this->registerTransportErrorListeners();
         $this->http->listen($this->socket);
 
         // Dispatch pending signals periodically
@@ -127,5 +128,15 @@ class ReactPhpServer implements ServerInterface
             $context['tls'] = $tlsContext;
         }
         $this->socket = new ReactSocket($listenConfig, $this->loop, $context);
+    }
+
+    private function registerTransportErrorListeners(): void
+    {
+        $this->http->on('error', function (\Throwable $error) {
+            $this->logger->error('HTTP server transport error: ' . $error->getMessage());
+        });
+        $this->socket->on('error', function (\Throwable $error) {
+            $this->logger->error('Socket transport error: ' . $error->getMessage());
+        });
     }
 }
