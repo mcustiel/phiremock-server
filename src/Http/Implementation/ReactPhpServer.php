@@ -43,10 +43,10 @@ class ReactPhpServer implements ServerInterface
     /** @var LoopInterface */
     private $loop;
 
-    /** @var ReactSocket */
+    /** @var ReactSocket|null */
     private $socket;
 
-    /** @var Server */
+    /** @var Server|null */
     private $http;
 
     /** @var LoggerInterface */
@@ -87,8 +87,12 @@ class ReactPhpServer implements ServerInterface
 
     public function shutdown(): void
     {
-        $this->http->removeAllListeners();
-        $this->socket->close();
+        if ($this->http !== null) {
+            $this->http->removeAllListeners();
+        }
+        if ($this->socket !== null) {
+            $this->socket->close();
+        }
         $this->loop->stop();
     }
 
@@ -109,17 +113,11 @@ class ReactPhpServer implements ServerInterface
 
     private function initSocket(string $listenConfig, ?SecureOptions $secureOptions): void
     {
-        $this->logger->info(
-            sprintf(
-                'Phiremock http server listening on %s over %s',
-                $listenConfig,
-                null === $secureOptions ? 'http' : 'https'
-            )
-        );
         $context = [];
+        $socketAddress = $listenConfig;
         if ($secureOptions !== null) {
             $tlsContext = [];
-            $listenConfig = sprintf('tls://%s', $listenConfig);
+            $socketAddress = sprintf('tls://%s', $listenConfig);
             $tlsContext['local_cert'] = $secureOptions->getCertificate()->asString();
             $tlsContext['local_pk'] = $secureOptions->getCertificateKey()->asString();
             if ($secureOptions->hasPassphrase()) {
@@ -127,7 +125,14 @@ class ReactPhpServer implements ServerInterface
             }
             $context['tls'] = $tlsContext;
         }
-        $this->socket = new ReactSocket($listenConfig, $this->loop, $context);
+        $this->socket = new ReactSocket($socketAddress, $this->loop, $context);
+        $this->logger->info(
+            sprintf(
+                'Phiremock http server listening on %s over %s',
+                $listenConfig,
+                null === $secureOptions ? 'http' : 'https'
+            )
+        );
     }
 
     private function registerTransportErrorListeners(): void
