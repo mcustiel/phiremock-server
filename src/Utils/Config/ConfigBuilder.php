@@ -43,7 +43,8 @@ class ConfigBuilder
             self::$defaultConfig = [
                 Config::PORT             => self::DEFAULT_PORT,
                 Config::IP               => self::DEFAULT_IP,
-                Config::EXPECTATIONS_DIR => self::getDefaultExpectationsDir()->asString(),
+                // Resolved lazily in build() so an explicit expectations directory does not require a home path.
+                Config::EXPECTATIONS_DIR => null,
                 Config::DEBUG            => false,
                 Config::FACTORY_CLASS    => Factory::class,
             ];
@@ -54,15 +55,18 @@ class ConfigBuilder
     /** @throws Exception */
     public function build(array $cliConfig): Config
     {
-        $config = self::$defaultConfig;
-
         $fileConfiguration = $this->getConfigurationFromConfigFile();
         $extraKeys = array_diff_key($fileConfiguration, self::$defaultConfig);
         if (!empty($extraKeys)) {
             throw new DomainException('Extra keys in configuration file: ' . implode(',', $extraKeys));
         }
 
-        return new Config(array_replace($config, $fileConfiguration, $cliConfig));
+        $configuration = array_replace(self::$defaultConfig, $fileConfiguration, $cliConfig);
+        if ($configuration[Config::EXPECTATIONS_DIR] === null) {
+            $configuration[Config::EXPECTATIONS_DIR] = self::getDefaultExpectationsDir()->asString();
+        }
+
+        return new Config($configuration);
     }
 
     /** @throws Exception */
@@ -101,12 +105,18 @@ class ConfigBuilder
             __DIR__ . '/../../../.phiremock.dist',
             getcwd() . '/.phiremock',
             getcwd() . '/.phiremock.dist',
-            HomePathService::getHomePath()->getFullSubpathAsString(
-                '.phiremock' . \DIRECTORY_SEPARATOR . 'config'
-            ),
-            '.phiremock',
-            '.phiremock.dist',
         ];
+
+        $homePath = HomePathService::getHomePathOrNull();
+        if ($homePath !== null) {
+            $configFiles[] = $homePath->getFullSubpathAsString(
+                '.phiremock' . \DIRECTORY_SEPARATOR . 'config'
+            );
+        }
+
+        $configFiles[] = '.phiremock';
+        $configFiles[] = '.phiremock.dist';
+
         foreach ($configFiles as $configFilePath) {
             if (is_file($configFilePath)) {
                 return require $configFilePath;
