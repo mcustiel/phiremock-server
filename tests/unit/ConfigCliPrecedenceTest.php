@@ -5,6 +5,8 @@ use Mcustiel\Phiremock\Server\Utils\Config\ConfigBuilder;
 use Mcustiel\Phiremock\Server\Utils\Config\Directory;
 use PHPUnit\Framework\TestCase;
 
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
 class ConfigCliPrecedenceTest extends TestCase
 {
     private const CONFIGURED_PORT = 9876;
