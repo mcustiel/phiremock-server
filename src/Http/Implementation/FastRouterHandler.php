@@ -24,6 +24,7 @@ use function FastRoute\simpleDispatcher;
 use Laminas\Diactoros\Response;
 use Mcustiel\Phiremock\Common\StringStream;
 use Mcustiel\Phiremock\Server\Actions\ActionLocator;
+use Mcustiel\Phiremock\Server\Http\DelayedResponseInterface;
 use Mcustiel\Phiremock\Server\Http\RequestHandlerInterface;
 use Mcustiel\Phiremock\Server\Utils\Config\Config;
 use Psr\Http\Message\ResponseInterface;
@@ -53,7 +54,7 @@ class FastRouterHandler implements RequestHandlerInterface
         $this->logger = $logger;
     }
 
-    public function dispatch(ServerRequestInterface $request): ResponseInterface
+    public function dispatch(ServerRequestInterface $request): ResponseInterface|DelayedResponseInterface
     {
         $uri = $request->getUri()->getPath();
         $routeInfo = $this->dispatcher->dispatch($request->getMethod(), $uri);

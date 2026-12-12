@@ -22,6 +22,7 @@ use Mcustiel\Phiremock\Common\StringStream;
 use Mcustiel\Phiremock\Server\Cli\Options\HostInterface;
 use Mcustiel\Phiremock\Server\Cli\Options\Port;
 use Mcustiel\Phiremock\Server\Cli\Options\SecureOptions;
+use Mcustiel\Phiremock\Server\Http\DelayedResponseInterface;
 use Mcustiel\Phiremock\Server\Http\RequestHandlerInterface;
 use Mcustiel\Phiremock\Server\Http\ServerInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -33,6 +34,8 @@ use React\Http\Middleware\RequestBodyBufferMiddleware;
 use React\Http\Middleware\RequestBodyParserMiddleware;
 use React\Http\Middleware\StreamingRequestMiddleware;
 use React\Http\Server;
+use React\Promise\Deferred;
+use React\Promise\PromiseInterface;
 use React\Socket\Server as ReactSocket;
 
 class ReactPhpServer implements ServerInterface
@@ -91,7 +94,7 @@ class ReactPhpServer implements ServerInterface
         $this->loop->stop();
     }
 
-    private function onRequest(ServerRequestInterface $request): ResponseInterface
+    private function onRequest(ServerRequestInterface $request): ResponseInterface|PromiseInterface
     {
         $start = microtime(true);
 
@@ -103,7 +106,25 @@ class ReactPhpServer implements ServerInterface
         $psrResponse = $this->requestHandler->dispatch(new ServerRequestWithCachedBody($request));
         $this->logger->debug('Processing took ' . number_format((microtime(true) - $start) * 1000, 3) . ' milliseconds');
 
+        if ($psrResponse instanceof DelayedResponseInterface) {
+            return $this->delayResponse($psrResponse);
+        }
+
         return $psrResponse;
+    }
+
+    private function delayResponse(DelayedResponseInterface $delayedResponse): PromiseInterface
+    {
+        $deferred = new Deferred();
+
+        $this->loop->addTimer(
+            $delayedResponse->getDelayMillis() / 1000,
+            static function () use ($deferred, $delayedResponse): void {
+                $deferred->resolve($delayedResponse->getResponse());
+            }
+        );
+
+        return $deferred->promise();
     }
 
     private function initSocket(string $listenConfig, ?SecureOptions $secureOptions): void

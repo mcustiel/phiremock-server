@@ -56,7 +56,6 @@ class ProxyResponseStrategy extends AbstractResponse implements ResponseStrategy
         $url = $response->getUri()->asString();
         $this->logger->debug('Proxying request to : ' . $url);
         $this->processScenario($expectation);
-        $this->processDelay($response);
 
         return $this->httpService->sendRequest(
             $request->withUri(new Uri($url))
