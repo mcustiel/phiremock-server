@@ -69,10 +69,16 @@ class ListRequestsAction implements ActionInterface
         $executions = $this->searchForExecutionsCount($expectation);
         $this->logger->debug('Listed ' . \count($executions) . ' request matching the expectation');
 
+        $encodedExecutions = json_encode($executions, JSON_INVALID_UTF8_SUBSTITUTE);
+        if (false === $encodedExecutions) {
+            $this->logger->error('Unable to encode listed requests: ' . json_last_error_msg());
+            $encodedExecutions = '[]';
+        }
+
         return $response
             ->withStatus(200)
             ->withHeader('Content-Type', 'application/json')
-            ->withBody(new StringStream(json_encode($executions)));
+            ->withBody(new StringStream($encodedExecutions));
     }
 
     /** @return array[] */
