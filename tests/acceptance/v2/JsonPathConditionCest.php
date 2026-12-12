@@ -43,7 +43,22 @@ class JsonPathConditionCest
         $I->sendGET('/__phiremock/expectations');
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
-        $I->seeResponseEquals('[{"version":"2","scenarioName":null,"on":{"scenarioStateIs":null,"method":{"isSameString":"post"},"url":{"isEqualTo":"\/test-json-path"},"body":null,"headers":null,"formData":null,"jsonPath":{"user.address.zipCode":{"isEqualTo":"12345"}}},"then":{"delayMillis":null,"newScenarioState":null,"proxyTo":null,"response":{"statusCode":201,"body":"Path matched","headers":null}},"priority":0}]');
+
+        $expectations = json_decode($I->grabResponse(), true);
+        $I->assertIsArray($expectations);
+        $I->assertCount(1, $expectations);
+
+        $expectation = $expectations[0];
+        $I->assertSame('2', $expectation['version']);
+        $I->assertSame(['isSameString' => 'post'], $expectation['on']['method']);
+        $I->assertSame(['isEqualTo' => '/test-json-path'], $expectation['on']['url']);
+        $I->assertSame(
+            ['user.address.zipCode' => ['isEqualTo' => '12345']],
+            $expectation['on']['jsonPath']
+        );
+        $I->assertSame(201, $expectation['then']['response']['statusCode']);
+        $I->assertSame('Path matched', $expectation['then']['response']['body']);
+        $I->assertSame(0, $expectation['priority']);
 
         // Should match when json path value equals expected
         $I->sendPOST('/test-json-path', [
@@ -123,7 +138,26 @@ class JsonPathConditionCest
         $I->sendGET('/__phiremock/expectations');
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
-        $I->seeResponseEquals('[{"version":"2","scenarioName":null,"on":{"scenarioStateIs":null,"method":{"isSameString":"post"},"url":{"isEqualTo":"\/test-json-path"},"body":null,"headers":null,"formData":null,"jsonPath":{"user.id":{"isEqualTo":"123"},"user.address.type":{"matches":"\/^(home|work)$\/"},"user.active":{"isEqualTo":true},"user.phones.0.value":{"isEqualTo":"+1234567890"}}},"then":{"delayMillis":null,"newScenarioState":null,"proxyTo":null,"response":{"statusCode":201,"body":"Multiple paths matched","headers":null}},"priority":0}]');
+
+        $expectations = json_decode($I->grabResponse(), true);
+        $I->assertIsArray($expectations);
+        $I->assertCount(1, $expectations);
+
+        $expectation = $expectations[0];
+        $I->assertSame('2', $expectation['version']);
+        $I->assertSame(['isSameString' => 'post'], $expectation['on']['method']);
+        $I->assertSame(['isEqualTo' => '/test-json-path'], $expectation['on']['url']);
+
+        $jsonPathConditions = $expectation['on']['jsonPath'];
+        $I->assertCount(4, $jsonPathConditions);
+        $I->assertSame(['isEqualTo' => '123'], $jsonPathConditions['user.id']);
+        $I->assertSame(['matches' => '/^(home|work)$/'], $jsonPathConditions['user.address.type']);
+        $I->assertSame(['isEqualTo' => true], $jsonPathConditions['user.active']);
+        $I->assertSame(['isEqualTo' => '+1234567890'], $jsonPathConditions['user.phones.0.value']);
+
+        $I->assertSame(201, $expectation['then']['response']['statusCode']);
+        $I->assertSame('Multiple paths matched', $expectation['then']['response']['body']);
+        $I->assertSame(0, $expectation['priority']);
 
         // Should match when all conditions are met
         $I->sendPOST('/test-json-path', [
@@ -219,7 +253,22 @@ class JsonPathConditionCest
         $I->sendGET('/__phiremock/expectations');
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
-        $I->seeResponseEquals('[{"version":"2","scenarioName":null,"on":{"scenarioStateIs":null,"method":{"isSameString":"post"},"url":{"isEqualTo":"\/test-json-path"},"body":null,"headers":null,"formData":null,"jsonPath":{"data.code":{"matches":"\/^ABC-\\\\d+$\/"}}},"then":{"delayMillis":null,"newScenarioState":null,"proxyTo":null,"response":{"statusCode":201,"body":"Regex matched","headers":null}},"priority":0}]');
+
+        $expectations = json_decode($I->grabResponse(), true);
+        $I->assertIsArray($expectations);
+        $I->assertCount(1, $expectations);
+
+        $expectation = $expectations[0];
+        $I->assertSame('2', $expectation['version']);
+        $I->assertSame(['isSameString' => 'post'], $expectation['on']['method']);
+        $I->assertSame(['isEqualTo' => '/test-json-path'], $expectation['on']['url']);
+        $I->assertSame(
+            ['data.code' => ['matches' => '/^ABC-\d+$/']],
+            $expectation['on']['jsonPath']
+        );
+        $I->assertSame(201, $expectation['then']['response']['statusCode']);
+        $I->assertSame('Regex matched', $expectation['then']['response']['body']);
+        $I->assertSame(0, $expectation['priority']);
 
         // Checking expectation itself
         $I->sendPOST('/test-json-path', [

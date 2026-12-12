@@ -32,7 +32,8 @@ class ExpectationListCest
     {
         $I->sendGET('/__phiremock/expectations');
         $I->seeResponseCodeIs('200');
-        $I->seeResponseEquals('[]');
+        $I->seeResponseIsJson();
+        $I->assertSame([], json_decode($I->grabResponse(), true));
     }
 
     public function returnCreatedExpectationTest(AcceptanceTester $I)
@@ -53,11 +54,35 @@ class ExpectationListCest
         $I->sendGET('/__phiremock/expectations');
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
-        $I->seeResponseEquals($I->getPhiremockResponse(
+
+        // This is the focused serialization contract check for the public expectations
+        // representation. Compare decoded structures so key order and whitespace
+        // differences do not cause false failures.
+        $expectedExpectations = json_decode($I->getPhiremockResponse(
             '[{"scenarioName":null,"scenarioStateIs":null,"newScenarioState":null,'
             . '"request":{"method":null,"url":{"isEqualTo":"\/the\/request\/url"},"body":null,"headers":null,"formData":null,"jsonPath":null},'
             . '"response":{"statusCode":201,"body":null,"headers":null,"delayMillis":null},'
             . '"proxyTo":null,"priority":0}]'
-        ));
+        ), true);
+        $I->assertIsArray($expectedExpectations);
+
+        $actualExpectations = json_decode($I->grabResponse(), true);
+        $I->assertIsArray($actualExpectations);
+        $I->assertSame(
+            $this->sortKeysRecursively($expectedExpectations),
+            $this->sortKeysRecursively($actualExpectations)
+        );
+    }
+
+    private function sortKeysRecursively(array $data): array
+    {
+        ksort($data);
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $data[$key] = $this->sortKeysRecursively($value);
+            }
+        }
+
+        return $data;
     }
 }
