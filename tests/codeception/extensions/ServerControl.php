@@ -31,6 +31,7 @@ class ServerControl extends \Codeception\Extension
     private const READINESS_PATH = '/__phiremock/expectations';
     private const READINESS_TIMEOUT_SECONDS = 10.0;
     private const READINESS_POLL_INTERVAL_MICROSECONDS = 100000;
+    private const PROBE_TIMEOUT_SECONDS = 1.0;
 
     public static $events = [
         Events::SUITE_BEFORE => 'suiteBefore',
@@ -63,19 +64,38 @@ class ServerControl extends \Codeception\Extension
         $this->application = Process::fromShellCommandline(implode(' ', $commandLine));
         $this->writeln($this->application->getCommandLine());
         $this->application->start();
-        $this->waitUntilServerIsReady($baseUrl);
+
+        try {
+            $this->waitUntilServerIsReady($baseUrl);
+        } catch (\Throwable $exception) {
+            // Codeception dispatches SUITE_BEFORE outside the try/finally that emits SUITE_AFTER,
+            // so the started server must be stopped here before the failure aborts the suite.
+            $this->stopApplicationIfRunning();
+
+            throw $exception;
+        }
     }
 
     public function suiteAfter(): void
     {
         $this->writeln('Stopping Phiremock server');
-        if ($this->application === null || !$this->application->isRunning()) {
+        if (!$this->stopApplicationIfRunning()) {
             return;
+        }
+
+        $this->writeln('Phiremock is stopped');
+    }
+
+    private function stopApplicationIfRunning(): bool
+    {
+        if ($this->application === null || !$this->application->isRunning()) {
+            return false;
         }
 
         $signal = defined('SIGTERM') ? \SIGTERM : 15;
         $this->application->stop(5, $signal);
-        $this->writeln('Phiremock is stopped');
+
+        return true;
     }
 
     private function getConfiguredBaseUrl(SuiteEvent $event): string
@@ -136,20 +156,98 @@ class ServerControl extends \Codeception\Extension
 
     private function isEndpointResponding(string $url): bool
     {
-        $context = stream_context_create([
-            'http' => [
-                'method'        => 'GET',
-                'timeout'       => 1.0,
-                'ignore_errors' => true,
-            ],
-        ]);
-
-        $body = @file_get_contents($url, false, $context);
-        if ($body === false || !isset($http_response_header[0])) {
+        $target = parse_url($url);
+        if ($target === false || !isset($target['host'])) {
             return false;
         }
 
-        return preg_match('#^HTTP/\S+\s+200\b#', $http_response_header[0]) === 1;
+        $scheme = $target['scheme'] ?? 'http';
+        $host = strpos($target['host'], ':') !== false ? '[' . $target['host'] . ']' : $target['host'];
+        $port = $target['port'] ?? ($scheme === 'https' ? 443 : 80);
+        $hostHeader = $host . (isset($target['port']) ? ':' . $target['port'] : '');
+        $path = ($target['path'] ?? '/') . (isset($target['query']) ? '?' . $target['query'] : '');
+
+        $socket = @stream_socket_client(
+            sprintf('%s://%s:%d', $scheme === 'https' ? 'ssl' : 'tcp', $host, $port),
+            $errorCode,
+            $errorMessage,
+            self::PROBE_TIMEOUT_SECONDS
+        );
+        if ($socket === false) {
+            return false;
+        }
+
+        try {
+            return $this->readResponseStatus($socket, $hostHeader, $path) === 200;
+        } finally {
+            fclose($socket);
+        }
+    }
+
+    /**
+     * Reads only the response headers so that a slow or trickling response cannot
+     * outlive the probe deadline, and enforces that deadline on total elapsed time.
+     *
+     * @param resource $socket
+     */
+    private function readResponseStatus($socket, string $hostHeader, string $path): ?int
+    {
+        stream_set_timeout($socket, (int) self::PROBE_TIMEOUT_SECONDS);
+
+        $request = sprintf(
+            "GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n",
+            $path,
+            $hostHeader
+        );
+        if (@fwrite($socket, $request) !== strlen($request)) {
+            return null;
+        }
+
+        stream_set_blocking($socket, false);
+
+        $deadline = microtime(true) + self::PROBE_TIMEOUT_SECONDS;
+        $response = '';
+        $responseComplete = false;
+
+        while (microtime(true) < $deadline) {
+            $remaining = $deadline - microtime(true);
+            $read = [$socket];
+            $write = null;
+            $except = null;
+
+            $ready = @stream_select(
+                $read,
+                $write,
+                $except,
+                (int) $remaining,
+                (int) (fmod($remaining, 1.0) * 1000000)
+            );
+
+            if ($ready === false) {
+                return null;
+            }
+            if ($ready === 0) {
+                continue;
+            }
+
+            $chunk = fread($socket, 8192);
+            if ($chunk === false) {
+                return null;
+            }
+
+            $response .= $chunk;
+            $responseComplete = strpos($response, "\r\n\r\n") !== false || ($chunk === '' && feof($socket));
+
+            if ($responseComplete) {
+                break;
+            }
+        }
+
+        if (!$responseComplete || preg_match('#^HTTP/\S+\s+(\d{3})\b#', $response, $matches) !== 1) {
+            return null;
+        }
+
+        return (int) $matches[1];
     }
 
     private function describeUnexpectedExit(): string
