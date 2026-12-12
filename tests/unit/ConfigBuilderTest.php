@@ -38,9 +38,9 @@ class ConfigBuilderTest extends TestCase
         $certificate = $this->createReadableFile('certificate.pem');
         $certificateKey = $this->createReadableFile('certificate.key');
         $this->writeConfigFile([
-            Config::CERTIFICATE     => $certificate,
-            Config::CERTIFICATE_KEY => $certificateKey,
-            Config::CERT_PASSPHRASE => 'canonical-passphrase',
+            Config::CERTIFICATE      => $certificate,
+            Config::CERTIFICATE_KEY  => $certificateKey,
+            'certificate-passphrase' => 'certificate-passphrase-value',
         ]);
 
         $config = $this->buildConfig();
@@ -51,42 +51,17 @@ class ConfigBuilderTest extends TestCase
         $this->assertSame($certificate, $secureOptions->getCertificate()->asString());
         $this->assertSame($certificateKey, $secureOptions->getCertificateKey()->asString());
         $this->assertTrue($secureOptions->hasPassphrase());
-        $this->assertSame('canonical-passphrase', $secureOptions->getPassphrase()->asString());
+        $this->assertSame('certificate-passphrase-value', $secureOptions->getPassphrase()->asString());
     }
 
-    public function testLegacyCertificatePassphraseOptionIsAccepted(): void
+    public function testOldCertificatePassphraseOptionIsRejected(): void
     {
-        $certificate = $this->createReadableFile('certificate.pem');
-        $certificateKey = $this->createReadableFile('certificate.key');
-        $this->writeConfigFile([
-            Config::CERTIFICATE      => $certificate,
-            Config::CERTIFICATE_KEY  => $certificateKey,
-            'certificate-passphrase' => 'legacy-passphrase',
-        ]);
+        $this->writeConfigFile(['cert-passphrase' => 'old-passphrase']);
 
-        $secureOptions = $this->buildConfig()->getSecureOptions();
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('cert-passphrase');
 
-        $this->assertNotNull($secureOptions);
-        $this->assertTrue($secureOptions->hasPassphrase());
-        $this->assertSame('legacy-passphrase', $secureOptions->getPassphrase()->asString());
-    }
-
-    public function testCanonicalPassphraseOptionWinsOverLegacyAlias(): void
-    {
-        $certificate = $this->createReadableFile('certificate.pem');
-        $certificateKey = $this->createReadableFile('certificate.key');
-        $this->writeConfigFile([
-            Config::CERTIFICATE      => $certificate,
-            Config::CERTIFICATE_KEY  => $certificateKey,
-            'certificate-passphrase' => 'legacy-passphrase',
-            Config::CERT_PASSPHRASE  => 'canonical-passphrase',
-        ]);
-
-        $secureOptions = $this->buildConfig()->getSecureOptions();
-
-        $this->assertNotNull($secureOptions);
-        $this->assertTrue($secureOptions->hasPassphrase());
-        $this->assertSame('canonical-passphrase', $secureOptions->getPassphrase()->asString());
+        $this->buildConfig();
     }
 
     public function testUnknownConfigurationOptionsAreRejectedByKeyName(): void

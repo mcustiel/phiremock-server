@@ -38,7 +38,7 @@ class Config
     public const FACTORY_CLASS = 'factory-class';
     public const CERTIFICATE = 'certificate';
     public const CERTIFICATE_KEY = 'certificate-key';
-    public const CERT_PASSPHRASE = 'cert-passphrase';
+    public const CERT_PASSPHRASE = 'certificate-passphrase';
 
     public const CONFIG_OPTIONS = [
         self::IP,
