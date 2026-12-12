@@ -93,7 +93,7 @@ class SetScenarioStateCest
     {
         $I->haveHttpHeader('Content-Type', 'application/json');
         $I->sendPUT('/__phiremock/scenarios', []);
-        $I->seeResponseCodeIs(500);
-        $I->seeResponseEquals('{"result":"ERROR","details":"Scenario name not set"}');
+        $I->seeResponseCodeIs(400);
+        $I->seeResponseEquals('{"error":"Scenario name not set"}');
     }
 }
