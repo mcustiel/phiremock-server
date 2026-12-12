@@ -35,6 +35,7 @@ class ProxyLocalUpstreamCest
 
     public function _before(AcceptanceTester $I): void
     {
+        $I->startFollowingRedirects();
         $I->sendDELETE('/__phiremock/expectations');
 
         $router = Configuration::dataDir() . 'proxy_upstream/router.php';
@@ -99,6 +100,76 @@ class ProxyLocalUpstreamCest
         $I->assertSame($probeHeader, $observed['headers']['X-Upstream-Probe']);
         $I->assertSame('text/plain', $observed['headers']['Content-Type']);
         $I->assertSame($requestBody, $observed['body']);
+    }
+
+    public function returnUpstreamNotFoundResponseTest(AcceptanceTester $I): void
+    {
+        $I->wantTo('return the upstream not found response to the caller instead of converting it to a server error');
+
+        $upstreamPath = '/upstream/missing';
+        $expectedBody = '{"error":"upstream resource not found","fixture":"local-missing"}';
+
+        $this->createProxyExpectation($I, '/proxy-local-upstream-missing', $upstreamPath);
+
+        $I->sendGET('/proxy-local-upstream-missing');
+
+        $I->seeResponseCodeIs(404);
+        $I->seeHttpHeader('Content-Type', 'application/json');
+        $I->seeHttpHeader('X-Upstream-Fixture', 'local-missing');
+        $I->seeResponseEquals($expectedBody);
+    }
+
+    public function doNotFollowUpstreamRedirectTest(AcceptanceTester $I): void
+    {
+        $I->wantTo('return the upstream redirect to the caller without following it');
+
+        $upstreamPath = '/upstream/redirect';
+        $expectedLocation = '/upstream/redirect-target';
+        $redirectTargetBody = '{"fixture":"local-redirect-target"}';
+
+        $this->createProxyExpectation($I, '/proxy-local-upstream-redirect', $upstreamPath);
+
+        $I->stopFollowingRedirects();
+        $I->sendGET('/proxy-local-upstream-redirect');
+
+        $I->seeResponseCodeIs(302);
+        $I->seeHttpHeader('Location', $expectedLocation);
+
+        $responseBody = $I->grabResponse();
+        $I->assertNotSame(
+            $redirectTargetBody,
+            $responseBody,
+            'The proxy must not return the redirect target body'
+        );
+        $I->assertStringNotContainsString(
+            'local-redirect-target',
+            $responseBody,
+            'The proxy must not return the redirect target body'
+        );
+    }
+
+    private function createProxyExpectation(
+        AcceptanceTester $I,
+        string $mockPath,
+        string $upstreamPath
+    ): void {
+        $I->haveHttpHeader('Content-Type', 'application/json');
+        $I->sendPOST(
+            '/__phiremock/expectations',
+            $I->getPhiremockRequest([
+                'request' => [
+                    'method' => 'get',
+                    'url'    => ['isEqualTo' => $mockPath],
+                ],
+                'proxyTo' => sprintf(
+                    'http://%s:%d%s',
+                    self::UPSTREAM_HOST,
+                    self::UPSTREAM_PORT,
+                    $upstreamPath
+                ),
+            ])
+        );
+        $I->seeResponseCodeIs(201);
     }
 
     private function waitForUpstreamToBeReady(): void

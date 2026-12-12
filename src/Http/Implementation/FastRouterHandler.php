@@ -30,6 +30,7 @@ use Mcustiel\Phiremock\Server\Utils\Config\Config;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
+use React\Promise\PromiseInterface;
 use Throwable;
 
 class FastRouterHandler implements RequestHandlerInterface
@@ -54,18 +55,19 @@ class FastRouterHandler implements RequestHandlerInterface
         $this->logger = $logger;
     }
 
-    public function dispatch(ServerRequestInterface $request): ResponseInterface|DelayedResponseInterface
+    public function dispatch(ServerRequestInterface $request): ResponseInterface|DelayedResponseInterface|PromiseInterface
     {
         $uri = $request->getUri()->getPath();
         $routeInfo = $this->dispatcher->dispatch($request->getMethod(), $uri);
         try {
             switch ($routeInfo[0]) {
                 case Dispatcher::NOT_FOUND:
-                    return $this->actionsLocator
+                    $response = $this->actionsLocator
                         ->locate(ActionLocator::MANAGE_REQUEST)
                         ->execute($request, new Response());
+                    break;
                 case Dispatcher::METHOD_NOT_ALLOWED:
-                    return new Response(
+                    $response = new Response(
                         sprintf(
                             'Method not allowed. Allowed methods for %s: %s',
                             $uri,
@@ -73,30 +75,46 @@ class FastRouterHandler implements RequestHandlerInterface
                         ),
                         405
                     );
+                    break;
                 case Dispatcher::FOUND:
-                    return $this->actionsLocator
+                    $response = $this->actionsLocator
                         ->locate($routeInfo[1])
                         ->execute($request, new Response());
+                    break;
+                default:
+                    $response = $this->createErrorResponse(
+                        'Unexpected error: Router returned unexpected info'
+                    );
             }
-
-            return new Response(
-                new StringStream(
-                    json_encode(['result' => 'ERROR', 'details' => 'Unexpected error: Router returned unexpected info'])
-                ),
-                500,
-                ['Content-Type' => 'application/json']
-            );
         } catch (Throwable $e) {
-            $this->logger->error($e->getMessage());
-
-            return new Response(
-                new StringStream(
-                    json_encode(['result' => 'ERROR', 'details' => $e->getMessage()])
-                ),
-                500,
-                ['Content-Type' => 'application/json']
-            );
+            return $this->handleError($e);
         }
+
+        if ($response instanceof PromiseInterface) {
+            return $response->then(null, function (Throwable $e): ResponseInterface {
+                return $this->handleError($e);
+            });
+        }
+
+        return $response;
+    }
+
+    private function handleError(Throwable $e): ResponseInterface
+    {
+        $this->logger->error($e->getMessage());
+
+        return $this->createErrorResponse($e->getMessage());
+    }
+
+    private function createErrorResponse(string $details): ResponseInterface
+    {
+        return new Response(
+            new StringStream(
+                json_encode(['result' => 'ERROR', 'details' => $details])
+            ),
+            500,
+            ['Content-Type' => 'application/json']
+        );
     }
 
     private function createDispatcherCallable(): callable

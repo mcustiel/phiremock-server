@@ -21,6 +21,7 @@ namespace Mcustiel\Phiremock\Server\Utils\Strategies;
 use Mcustiel\Phiremock\Domain\Expectation;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use React\Promise\PromiseInterface;
 
 interface ResponseStrategyInterface
 {
@@ -28,5 +29,5 @@ interface ResponseStrategyInterface
         Expectation $expectation,
         ResponseInterface $transactionData,
         ServerRequestInterface $request
-    ): ResponseInterface;
+    ): ResponseInterface|PromiseInterface;
 }

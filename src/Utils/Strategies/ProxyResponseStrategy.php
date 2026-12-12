@@ -22,20 +22,21 @@ use Laminas\Diactoros\Uri;
 use Mcustiel\Phiremock\Domain\Expectation;
 use Mcustiel\Phiremock\Domain\ProxyResponse;
 use Mcustiel\Phiremock\Server\Model\ScenarioStorage;
-use Psr\Http\Client\ClientInterface;
+use Mcustiel\Phiremock\Server\Utils\AsyncHttpClientInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
+use React\Promise\PromiseInterface;
 
 class ProxyResponseStrategy extends AbstractResponse implements ResponseStrategyInterface
 {
-    /** @var ClientInterface */
+    /** @var AsyncHttpClientInterface */
     private $httpService;
 
     public function __construct(
         ScenarioStorage $scenarioStorage,
         LoggerInterface $logger,
-        ClientInterface $httpService
+        AsyncHttpClientInterface $httpService
     ) {
         parent::__construct($scenarioStorage, $logger);
         $this->httpService = $httpService;
@@ -50,14 +51,14 @@ class ProxyResponseStrategy extends AbstractResponse implements ResponseStrategy
         Expectation $expectation,
         ResponseInterface $transactionData,
         ServerRequestInterface $request
-    ): ResponseInterface {
+    ): ResponseInterface|PromiseInterface {
         /** @var ProxyResponse $response */
         $response = $expectation->getResponse();
         $url = $response->getUri()->asString();
         $this->logger->debug('Proxying request to : ' . $url);
         $this->processScenario($expectation);
 
-        return $this->httpService->sendRequest(
+        return $this->httpService->sendRequestAsync(
             $request->withUri(new Uri($url))
         );
     }

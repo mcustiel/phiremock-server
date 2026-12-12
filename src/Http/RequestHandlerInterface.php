@@ -20,8 +20,9 @@ namespace Mcustiel\Phiremock\Server\Http;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use React\Promise\PromiseInterface;
 
 interface RequestHandlerInterface
 {
-    public function dispatch(ServerRequestInterface $request): ResponseInterface|DelayedResponseInterface;
+    public function dispatch(ServerRequestInterface $request): ResponseInterface|DelayedResponseInterface|PromiseInterface;
 }

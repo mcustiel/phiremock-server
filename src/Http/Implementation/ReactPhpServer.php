@@ -28,7 +28,7 @@ use Mcustiel\Phiremock\Server\Http\ServerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
-use React\EventLoop\Factory as EventLoop;
+use React\EventLoop\Loop;
 use React\EventLoop\LoopInterface;
 use React\Http\Io\IniUtil;
 use React\Http\Middleware\RequestBodyBufferMiddleware;
@@ -58,7 +58,7 @@ class ReactPhpServer implements ServerInterface
 
     public function __construct(RequestHandlerInterface $requestHandler, LoggerInterface $logger)
     {
-        $this->loop = EventLoop::create();
+        $this->loop = Loop::get();
         $this->logger = $logger;
         $this->requestHandler = $requestHandler;
     }
@@ -107,13 +107,54 @@ class ReactPhpServer implements ServerInterface
         $start = microtime(true);
 
         $psrResponse = $this->requestHandler->dispatch(new ServerRequestWithCachedBody($request));
-        $this->logger->debug('Processing took ' . number_format((microtime(true) - $start) * 1000, 3) . ' milliseconds');
 
+        if ($psrResponse instanceof PromiseInterface) {
+            return $this->handleAsyncDispatch($psrResponse, $start);
+        }
+
+        $this->logProcessingTime($start);
         if ($psrResponse instanceof DelayedResponseInterface) {
             return $this->delayResponse($psrResponse);
         }
 
         return $psrResponse;
+    }
+
+    private function handleAsyncDispatch(PromiseInterface $dispatchPromise, float $start): PromiseInterface
+    {
+        $delayPromise = null;
+        $deferred = new Deferred(function () use ($dispatchPromise, &$delayPromise): void {
+            if ($delayPromise !== null) {
+                $delayPromise->cancel();
+
+                return;
+            }
+
+            $dispatchPromise->cancel();
+        });
+
+        $dispatchPromise->then(
+            function ($resolvedResponse) use ($deferred, $start, &$delayPromise): void {
+                $this->logProcessingTime($start);
+
+                if ($resolvedResponse instanceof DelayedResponseInterface) {
+                    $delayPromise = $this->delayResponse($resolvedResponse);
+                    $delayPromise->then([$deferred, 'resolve'], [$deferred, 'reject']);
+
+                    return;
+                }
+
+                $deferred->resolve($resolvedResponse);
+            },
+            [$deferred, 'reject']
+        );
+
+        return $deferred->promise();
+    }
+
+    private function logProcessingTime(float $start): void
+    {
+        $this->logger->debug('Processing took ' . number_format((microtime(true) - $start) * 1000, 3) . ' milliseconds');
     }
 
     private function delayResponse(DelayedResponseInterface $delayedResponse): PromiseInterface
