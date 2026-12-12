@@ -21,6 +21,7 @@ namespace Mcustiel\Phiremock\Server\Utils\Config;
 
 use DomainException;
 use Exception;
+use InvalidArgumentException;
 use Mcustiel\Phiremock\Server\Cli\Options\ExpectationsDirectory;
 use Mcustiel\Phiremock\Server\Factory\Factory;
 use Mcustiel\Phiremock\Server\Utils\HomePathService;
@@ -43,7 +44,8 @@ class ConfigBuilder
             self::$defaultConfig = [
                 Config::PORT             => self::DEFAULT_PORT,
                 Config::IP               => self::DEFAULT_IP,
-                Config::EXPECTATIONS_DIR => self::getDefaultExpectationsDir()->asString(),
+                // Resolved lazily in build() so an explicit expectations directory does not require a home path.
+                Config::EXPECTATIONS_DIR => null,
                 Config::DEBUG            => false,
                 Config::FACTORY_CLASS    => Factory::class,
             ];
@@ -54,12 +56,15 @@ class ConfigBuilder
     /** @throws Exception */
     public function build(array $cliConfig): Config
     {
-        $config = self::$defaultConfig;
-
         $fileConfiguration = $this->getConfigurationFromConfigFile();
         $this->ensureOnlySupportedOptionsAreConfigured($fileConfiguration);
 
-        return new Config(array_replace($config, $fileConfiguration, $cliConfig));
+        $configuration = array_replace(self::$defaultConfig, $fileConfiguration, $cliConfig);
+        if ($configuration[Config::EXPECTATIONS_DIR] === null) {
+            $configuration[Config::EXPECTATIONS_DIR] = self::getDefaultExpectationsDir()->asString();
+        }
+
+        return new Config($configuration);
     }
 
     private function ensureOnlySupportedOptionsAreConfigured(array $fileConfiguration): void
@@ -106,12 +111,24 @@ class ConfigBuilder
             __DIR__ . '/../../../.phiremock.dist',
             getcwd() . '/.phiremock',
             getcwd() . '/.phiremock.dist',
-            HomePathService::getHomePath()->getFullSubpathAsString(
-                '.phiremock' . \DIRECTORY_SEPARATOR . 'config'
-            ),
-            '.phiremock',
-            '.phiremock.dist',
         ];
+
+        try {
+            $homePath = HomePathService::getHomePathOrNull();
+        } catch (InvalidArgumentException $exception) {
+            // Home-based config discovery is optional, so an unusable home directory must not block startup.
+            $homePath = null;
+        }
+
+        if ($homePath !== null) {
+            $configFiles[] = $homePath->getFullSubpathAsString(
+                '.phiremock' . \DIRECTORY_SEPARATOR . 'config'
+            );
+        }
+
+        $configFiles[] = '.phiremock';
+        $configFiles[] = '.phiremock.dist';
+
         foreach ($configFiles as $configFilePath) {
             if (is_file($configFilePath)) {
                 return require $configFilePath;

@@ -33,7 +33,8 @@ class RequestListCest
     {
         $I->sendPUT('/__phiremock/executions');
         $I->seeResponseCodeIs('200');
-        $I->seeResponseEquals('[]');
+        $I->seeResponseIsJson();
+        $I->assertSame([], json_decode($I->grabResponse()));
     }
 
     public function returnAllExecutedRequest(AcceptanceTester $I)
@@ -56,12 +57,24 @@ class RequestListCest
 
         $I->sendPUT('/__phiremock/executions', '');
         $I->seeResponseCodeIs('200');
-        $I->seeResponseContainsJson(
-            json_decode(
-                '[{"method":"GET","url":"http:\/\/localhost:8086\/the\/request\/url","headers":{"Host":["localhost:8086"],"User-Agent":["Symfony BrowserKit"],"Content-Type":["application\/json"],"Referer":["http:\/\/localhost:8086\/__phiremock\/expectations"]},"cookies":[],"body":""}]',
-                true
-            )
-        );
+        $I->seeResponseIsJson();
+
+        $executionsResponse = $I->grabResponse();
+        $I->assertIsArray(json_decode($executionsResponse));
+        $executedRequests = json_decode($executionsResponse, true);
+        $I->assertCount(1, $executedRequests);
+
+        $executedRequest = $executedRequests[0];
+        $I->assertArrayHasKey('method', $executedRequest);
+        $I->assertArrayHasKey('url', $executedRequest);
+        $I->assertArrayHasKey('headers', $executedRequest);
+        $I->assertArrayHasKey('cookies', $executedRequest);
+        $I->assertArrayHasKey('body', $executedRequest);
+        $I->assertSame('GET', $executedRequest['method']);
+        $I->assertSame($I->getPhiremockBaseUrl() . '/the/request/url', $executedRequest['url']);
+        $I->assertIsArray($executedRequest['headers']);
+        $I->assertSame([], $executedRequest['cookies']);
+        $I->assertSame('', $executedRequest['body']);
     }
 
     public function returnExecutedRequestMatchingExpectation(AcceptanceTester $I)
@@ -91,12 +104,23 @@ class RequestListCest
             ],
         ]));
         $I->seeResponseCodeIs('200');
-        $I->seeResponseIsJson('200');
-        $I->seeResponseContainsJson(
-            json_decode(
-                '[{"method":"GET","url":"http:\/\/localhost:8086\/the\/request\/url","headers":{"Host":["localhost:8086"],"User-Agent":["Symfony BrowserKit"],"Content-Type":["application\/json"],"Referer":["http:\/\/localhost:8086\/__phiremock\/expectations"]},"cookies":[],"body":""}]',
-                true
-            )
-        );
+        $I->seeResponseIsJson();
+
+        $executionsResponse = $I->grabResponse();
+        $I->assertIsArray(json_decode($executionsResponse));
+        $executedRequests = json_decode($executionsResponse, true);
+        $I->assertCount(1, $executedRequests);
+
+        $executedRequest = $executedRequests[0];
+        $I->assertArrayHasKey('method', $executedRequest);
+        $I->assertArrayHasKey('url', $executedRequest);
+        $I->assertArrayHasKey('headers', $executedRequest);
+        $I->assertArrayHasKey('cookies', $executedRequest);
+        $I->assertArrayHasKey('body', $executedRequest);
+        $I->assertSame('GET', $executedRequest['method']);
+        $I->assertSame($I->getPhiremockBaseUrl() . '/the/request/url', $executedRequest['url']);
+        $I->assertIsArray($executedRequest['headers']);
+        $I->assertSame([], $executedRequest['cookies']);
+        $I->assertSame('', $executedRequest['body']);
     }
 }

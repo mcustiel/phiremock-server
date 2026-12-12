@@ -118,7 +118,8 @@ class ActionsFactory
             $this->serverFactory->createRequestExpectationComparator(),
             $this->serverFactory->createResponseStrategyLocator(),
             $this->serverFactory->createRequestStorage(),
-            $this->serverFactory->createLogger()
+            $this->serverFactory->createLogger(),
+            $this->serverFactory->isDebugMode()
         );
     }
 

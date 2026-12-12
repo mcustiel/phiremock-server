@@ -20,6 +20,7 @@
 namespace Mcustiel\Phiremock\Server\Utils\Config;
 
 use Exception;
+use InvalidArgumentException;
 use Mcustiel\Phiremock\Server\Cli\Options\CertificateKeyPath;
 use Mcustiel\Phiremock\Server\Cli\Options\CertificatePath;
 use Mcustiel\Phiremock\Server\Cli\Options\ExpectationsDirectory;
@@ -86,23 +87,46 @@ class Config
 
     public function isSecure(): bool
     {
-        return isset($this->configurationArray[self::CERTIFICATE])
-            && isset($this->configurationArray[self::CERTIFICATE_KEY]);
+        return $this->hasOption(self::CERTIFICATE)
+            && $this->hasOption(self::CERTIFICATE_KEY);
     }
 
-    /** @throws Exception */
+    /**
+     * @throws Exception
+     * @throws InvalidArgumentException
+     */
     public function getSecureOptions(): ?SecureOptions
     {
-        if (!$this->isSecure()) {
+        $hasCertificate = $this->hasOption(self::CERTIFICATE);
+        $hasCertificateKey = $this->hasOption(self::CERTIFICATE_KEY);
+
+        if (!$hasCertificate && !$hasCertificateKey) {
             return null;
+        }
+
+        if ($hasCertificate && !$hasCertificateKey) {
+            throw new InvalidArgumentException(
+                'The "certificate-key" option must be configured when "certificate" is provided.'
+            );
+        }
+
+        if (!$hasCertificate && $hasCertificateKey) {
+            throw new InvalidArgumentException(
+                'The "certificate" option must be configured when "certificate-key" is provided.'
+            );
         }
 
         return new SecureOptions(
             new CertificatePath($this->configurationArray[self::CERTIFICATE]),
             new CertificateKeyPath($this->configurationArray[self::CERTIFICATE_KEY]),
-            isset($this->configurationArray[self::CERT_PASSPHRASE])
+            $this->hasOption(self::CERT_PASSPHRASE)
                 ? new Passphrase($this->configurationArray[self::CERT_PASSPHRASE])
                 : null
         );
+    }
+
+    private function hasOption(string $option): bool
+    {
+        return isset($this->configurationArray[$option]);
     }
 }
