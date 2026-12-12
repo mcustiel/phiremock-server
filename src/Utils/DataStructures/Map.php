@@ -32,5 +32,6 @@ interface Map extends IteratorAggregate
 
     public function delete($key);
 
+    #[\ReturnTypeWillChange]
     public function getIterator();
 }

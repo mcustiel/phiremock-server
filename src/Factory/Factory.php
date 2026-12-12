@@ -18,7 +18,6 @@
 
 namespace Mcustiel\Phiremock\Server\Factory;
 
-use Exception;
 use Mcustiel\Phiremock\Common\Utils\FileSystem;
 use Mcustiel\Phiremock\Factory as PhiremockFactory;
 use Mcustiel\Phiremock\Server\Actions\ActionLocator;
@@ -32,11 +31,13 @@ use Mcustiel\Phiremock\Server\Model\Implementation\RequestAutoStorage;
 use Mcustiel\Phiremock\Server\Model\Implementation\ScenarioAutoStorage;
 use Mcustiel\Phiremock\Server\Model\RequestStorage;
 use Mcustiel\Phiremock\Server\Model\ScenarioStorage;
+use Mcustiel\Phiremock\Server\Utils\AsyncHttpClientInterface;
 use Mcustiel\Phiremock\Server\Utils\Config\Config;
 use Mcustiel\Phiremock\Server\Utils\DataStructures\StringObjectArrayMap;
 use Mcustiel\Phiremock\Server\Utils\FileExpectationsLoader;
-use Mcustiel\Phiremock\Server\Utils\GuzzlePsr18Client;
 use Mcustiel\Phiremock\Server\Utils\HomePathService;
+use Mcustiel\Phiremock\Server\Utils\Psr18ToAsyncClientAdapter;
+use Mcustiel\Phiremock\Server\Utils\ReactHttpClient;
 use Mcustiel\Phiremock\Server\Utils\RequestExpectationComparator;
 use Mcustiel\Phiremock\Server\Utils\RequestToExpectationMapper;
 use Mcustiel\Phiremock\Server\Utils\ResponseStrategyLocator;
@@ -82,6 +83,11 @@ class Factory
         return $this->factoryCache->get('fileSystem');
     }
 
+    public function isDebugMode(): bool
+    {
+        return $this->config->isDebugMode();
+    }
+
     public function createLogger(): LoggerInterface
     {
         if (!$this->factoryCache->has('logger')) {
@@ -125,7 +131,6 @@ class Factory
         return $this->factoryCache->get('regexResponseStrategy');
     }
 
-    /** @throws Exception */
     public function createProxyResponseStrategy(): ProxyResponseStrategy
     {
         if (!$this->factoryCache->has('proxyResponseStrategy')) {
@@ -134,7 +139,7 @@ class Factory
                 new ProxyResponseStrategy(
                     $this->createScenarioStorage(),
                     $this->createLogger(),
-                    $this->createHttpClient()
+                    $this->createAsyncHttpClient()
                 )
             );
         }
@@ -142,7 +147,6 @@ class Factory
         return $this->factoryCache->get('proxyResponseStrategy');
     }
 
-    /** @throws Exception */
     public function createRegexProxyResponseStrategy(): RegexProxyResponseStrategy
     {
         if (!$this->factoryCache->has('regexProxyResponseStrategy')) {
@@ -151,7 +155,7 @@ class Factory
                 new RegexProxyResponseStrategy(
                     $this->createScenarioStorage(),
                     $this->createLogger(),
-                    $this->createHttpClient(),
+                    $this->createAsyncHttpClient(),
                     $this->createRegexReplacer()
                 )
             );
@@ -339,13 +343,27 @@ class Factory
         return $this->factoryCache->get('requestToExpectationMapper');
     }
 
-    /** @throws Exception */
     public function createHttpClient(): ClientInterface
     {
-        if (!class_exists('\GuzzleHttp\Client', true)) {
-            throw new Exception('A default http client implementation is needed. ' . 'Please extend the factory to return a PSR18-compatible HttpClient or install Guzzle Http Client v6');
+        if (!$this->factoryCache->has('httpClient')) {
+            $this->factoryCache->set('httpClient', new ReactHttpClient());
         }
 
-        return new GuzzlePsr18Client();
+        return $this->factoryCache->get('httpClient');
+    }
+
+    public function createAsyncHttpClient(): AsyncHttpClientInterface
+    {
+        if (!$this->factoryCache->has('asyncHttpClient')) {
+            $httpClient = $this->createHttpClient();
+            $this->factoryCache->set(
+                'asyncHttpClient',
+                $httpClient instanceof AsyncHttpClientInterface
+                    ? $httpClient
+                    : new Psr18ToAsyncClientAdapter($httpClient)
+            );
+        }
+
+        return $this->factoryCache->get('asyncHttpClient');
     }
 }
