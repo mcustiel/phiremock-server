@@ -28,6 +28,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use React\EventLoop\Factory as EventLoop;
 use React\EventLoop\LoopInterface;
+use React\Http\Io\IniUtil;
 use React\Http\Middleware\RequestBodyBufferMiddleware;
 use React\Http\Middleware\RequestBodyParserMiddleware;
 use React\Http\Middleware\StreamingRequestMiddleware;
@@ -60,9 +61,11 @@ class ReactPhpServer implements ServerInterface
 
     public function listen(HostInterface $host, Port $port, ?SecureOptions $secureOptions): void
     {
+        $postMaxSize = IniUtil::iniSizeToBytes(\ini_get('post_max_size'));
         $this->http = new Server(
             $this->loop,
             new StreamingRequestMiddleware(),
+            new RequestBodySizeLimitMiddleware($postMaxSize, $this->logger),
             new RequestBodyBufferMiddleware(),
             new RequestBodyParserMiddleware(),
             function (ServerRequestInterface $request) {
