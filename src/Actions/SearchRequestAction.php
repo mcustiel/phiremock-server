@@ -28,6 +28,7 @@ use Mcustiel\Phiremock\Server\Utils\ResponseStrategyLocator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
+use React\Promise\PromiseInterface;
 
 class SearchRequestAction implements ActionInterface
 {
@@ -60,7 +61,7 @@ class SearchRequestAction implements ActionInterface
         $this->debugMode = $debugMode;
     }
 
-    public function execute(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface|DelayedResponseInterface
+    public function execute(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface|DelayedResponseInterface|PromiseInterface
     {
         $this->logger->info('Request received: ' . $this->getLoggableRequest($request));
         $this->requestsStorage->addRequest($request);
@@ -71,6 +72,15 @@ class SearchRequestAction implements ActionInterface
         $response = $this->responseStrategyFactory
             ->getStrategyForExpectation($foundExpectation)
             ->createResponse($foundExpectation, $response, $request);
+
+        if ($response instanceof PromiseInterface) {
+            return $response->then(function (ResponseInterface $resolvedResponse) use ($foundExpectation): ResponseInterface|DelayedResponseInterface {
+                $this->logger->debug('Responding: ' . $this->getLoggableResponse($resolvedResponse));
+
+                return $this->delayIfRequired($foundExpectation, $resolvedResponse);
+            });
+        }
+
         $this->logger->debug('Responding: ' . $this->getLoggableResponse($response));
 
         return $this->delayIfRequired($foundExpectation, $response);
