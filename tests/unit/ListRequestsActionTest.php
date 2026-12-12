@@ -51,7 +51,6 @@ class ListRequestsActionTest extends TestCase
         $this->assertIsArray($decoded);
         $this->assertCount(1, $decoded);
         $this->assertSame('/binary', $decoded[0]['url']);
-        $this->assertIsString($decoded[0]['body']);
-        $this->assertNotSame('', $decoded[0]['body']);
+        $this->assertSame("\u{FFFD}1", $decoded[0]['body']);
     }
 }
