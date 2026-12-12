@@ -34,7 +34,7 @@ class RequestListCest
         $I->sendPUT('/__phiremock/executions');
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
-        $I->assertSame([], json_decode($I->grabResponse(), true));
+        $I->assertSame([], json_decode($I->grabResponse()));
     }
 
     public function returnAllExecutedRequest(AcceptanceTester $I)
@@ -59,8 +59,9 @@ class RequestListCest
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
 
-        $executedRequests = json_decode($I->grabResponse(), true);
-        $I->assertIsArray($executedRequests);
+        $executionsResponse = $I->grabResponse();
+        $I->assertIsArray(json_decode($executionsResponse));
+        $executedRequests = json_decode($executionsResponse, true);
         $I->assertCount(1, $executedRequests);
 
         $executedRequest = $executedRequests[0];
@@ -105,8 +106,9 @@ class RequestListCest
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
 
-        $executedRequests = json_decode($I->grabResponse(), true);
-        $I->assertIsArray($executedRequests);
+        $executionsResponse = $I->grabResponse();
+        $I->assertIsArray(json_decode($executionsResponse));
+        $executedRequests = json_decode($executionsResponse, true);
         $I->assertCount(1, $executedRequests);
 
         $executedRequest = $executedRequests[0];

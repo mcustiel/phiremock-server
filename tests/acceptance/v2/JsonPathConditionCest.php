@@ -44,8 +44,9 @@ class JsonPathConditionCest
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
 
-        $expectations = json_decode($I->grabResponse(), true);
-        $I->assertIsArray($expectations);
+        $expectationsResponse = $I->grabResponse();
+        $I->assertIsArray(json_decode($expectationsResponse));
+        $expectations = json_decode($expectationsResponse, true);
         $I->assertCount(1, $expectations);
 
         $expectation = $expectations[0];
@@ -139,8 +140,9 @@ class JsonPathConditionCest
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
 
-        $expectations = json_decode($I->grabResponse(), true);
-        $I->assertIsArray($expectations);
+        $expectationsResponse = $I->grabResponse();
+        $I->assertIsArray(json_decode($expectationsResponse));
+        $expectations = json_decode($expectationsResponse, true);
         $I->assertCount(1, $expectations);
 
         $expectation = $expectations[0];
@@ -254,8 +256,9 @@ class JsonPathConditionCest
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
 
-        $expectations = json_decode($I->grabResponse(), true);
-        $I->assertIsArray($expectations);
+        $expectationsResponse = $I->grabResponse();
+        $I->assertIsArray(json_decode($expectationsResponse));
+        $expectations = json_decode($expectationsResponse, true);
         $I->assertCount(1, $expectations);
 
         $expectation = $expectations[0];

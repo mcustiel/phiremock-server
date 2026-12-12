@@ -33,7 +33,7 @@ class ExpectationListCest
         $I->sendGET('/__phiremock/expectations');
         $I->seeResponseCodeIs('200');
         $I->seeResponseIsJson();
-        $I->assertSame([], json_decode($I->grabResponse(), true));
+        $I->assertSame([], json_decode($I->grabResponse()));
     }
 
     public function returnCreatedExpectationTest(AcceptanceTester $I)
@@ -66,8 +66,9 @@ class ExpectationListCest
         ), true);
         $I->assertIsArray($expectedExpectations);
 
-        $actualExpectations = json_decode($I->grabResponse(), true);
-        $I->assertIsArray($actualExpectations);
+        $actualExpectationsResponse = $I->grabResponse();
+        $I->assertIsArray(json_decode($actualExpectationsResponse));
+        $actualExpectations = json_decode($actualExpectationsResponse, true);
         $I->assertSame(
             $this->sortKeysRecursively($expectedExpectations),
             $this->sortKeysRecursively($actualExpectations)
