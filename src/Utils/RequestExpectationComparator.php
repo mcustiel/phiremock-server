@@ -19,6 +19,10 @@
 namespace Mcustiel\Phiremock\Server\Utils;
 
 use InvalidArgumentException;
+use Mcustiel\Phiremock\Domain\Condition\Condition;
+use Mcustiel\Phiremock\Domain\Condition\Matchers\JsonContains;
+use Mcustiel\Phiremock\Domain\Condition\Matchers\JsonEquals;
+use Mcustiel\Phiremock\Domain\Condition\Matchers\Matcher;
 use Mcustiel\Phiremock\Domain\Conditions;
 use Mcustiel\Phiremock\Domain\Expectation;
 use Mcustiel\Phiremock\Server\Model\ScenarioStorage;
@@ -127,6 +131,27 @@ class RequestExpectationComparator
         return $requestUrl;
     }
 
+    private function conditionMatchesValue(Condition $condition, $value): bool
+    {
+        if (!$this->isValueSupportedByMatcher($condition->getMatcher(), $value)) {
+            return false;
+        }
+
+        return $condition->getMatcher()->matches($value);
+    }
+
+    private function isValueSupportedByMatcher(Matcher $matcher, $value): bool
+    {
+        if (null === $value) {
+            return false;
+        }
+        if (\is_scalar($value)) {
+            return true;
+        }
+
+        return $matcher instanceof JsonEquals || $matcher instanceof JsonContains;
+    }
+
     private function requestBodyMatchesExpectation(ServerRequestInterface $httpRequest, Conditions $expectedRequest): bool
     {
         $bodycondition = $expectedRequest->getBody();
@@ -175,10 +200,7 @@ class RequestExpectationComparator
                 return false;
             }
 
-            $matches = $fieldCondition->getMatcher()->matches(
-                $httpRequest->getParsedBody()[$fieldName]
-            );
-            if (!$matches) {
+            if (!$this->conditionMatchesValue($fieldCondition, $httpRequest->getParsedBody()[$fieldName])) {
                 return false;
             }
         }
@@ -214,7 +236,7 @@ class RequestExpectationComparator
                 $value = $value[$key];
             }
             
-            if (!$jsonCondition->getMatcher()->matches($value)) {
+            if (!$this->conditionMatchesValue($jsonCondition, $value)) {
                 return false;
             }
         }
